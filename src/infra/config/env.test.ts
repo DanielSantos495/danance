@@ -55,4 +55,38 @@ describe("parseEnv", () => {
     expect(error.message).toContain("BETTER_AUTH_SECRET");
     expect(error.message).not.toContain(secret);
   });
+
+  // A production config that passes every other rule, so only the key under test fails.
+  const production = {
+    ...valid,
+    APP_ENV: "production",
+    BETTER_AUTH_URL: "https://danance.example.com",
+    MAIL_TRANSPORT: "resend",
+    RESEND_API_KEY: "re_live_value",
+    TURNSTILE_SECRET_KEY: "0x4AAAAAAA-real-secret",
+  };
+
+  it("accepts a production config with its own secrets", () => {
+    expect(parseEnv(production).APP_ENV).toBe("production");
+  });
+
+  it.each([
+    ["BETTER_AUTH_SECRET", "replace-with-openssl-rand-base64-32"],
+    ["BETTER_AUTH_SECRET", "e2e-only-secret-not-used-anywhere-else-000000"],
+    ["DATA_ENCRYPTION_KEY", "4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uI="],
+  ])("rejects the published %s value in production without echoing it", (key, value) => {
+    const error = captureError(() => parseEnv({ ...production, [key]: value }));
+    expect(error.message).toContain(key);
+    expect(error.message).not.toContain(value);
+  });
+
+  it("allows the e2e values outside production", () => {
+    const e2e = {
+      ...valid,
+      APP_ENV: "e2e",
+      BETTER_AUTH_SECRET: "e2e-only-secret-not-used-anywhere-else-000000",
+      DATA_ENCRYPTION_KEY: "4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uI=",
+    };
+    expect(parseEnv(e2e).APP_ENV).toBe("e2e");
+  });
 });

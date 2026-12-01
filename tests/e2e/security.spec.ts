@@ -6,6 +6,20 @@ test("marks dynamic responses no-store", async ({ page, request }) => {
     expect(response.headers()["cache-control"], path).toContain("no-store");
   }
 
+  // 404s too: React Router runs no route middleware when no route matches the URL, so the
+  // Express server must add these headers itself (document and `.data` request alike).
+  for (const path of ["/nope", "/nope.data"]) {
+    const response = await request.get(path);
+    expect(response.status(), path).toBe(404);
+    expect(response.headers()["cache-control"], path).toBe("private, no-store");
+    expect(response.headers()["x-content-type-options"], path).toBe("nosniff");
+  }
+
+  // Static public files keep their short cache but still get the baseline headers.
+  const favicon = await request.get("/favicon.ico");
+  expect(favicon.headers()["cache-control"]).toContain("max-age=3600");
+  expect(favicon.headers()["x-content-type-options"]).toBe("nosniff");
+
   // Build assets carry a content hash in the name, so they can be cached forever.
   await page.goto("/ingresar");
   // React Router preloads its hashed bundles with <link rel="modulepreload">.

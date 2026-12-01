@@ -23,6 +23,11 @@ describe("validateSettings", () => {
       { fixedIncomeAmount: new Decimal("1"), fixedIncomeDay: 32 },
       { field: "fixedIncomeDay", code: "out_of_range" },
     ],
+    // NUMERIC(20,4) holds 16 integer digits: 10^16 has 17 and would overflow the column.
+    [
+      { fixedIncomeAmount: new Decimal("1e16"), fixedIncomeDay: 15 },
+      { field: "fixedIncomeAmount", code: "out_of_range" },
+    ],
     [{ reviewEveryDays: 0 }, { field: "reviewEveryDays", code: "out_of_range" }],
     [{ timezone: "Mars/Olympus" }, { field: "timezone", code: "invalid" }],
     [{ fixedIncomeAuto: true }, { field: "fixedIncomeAuto", code: "requires_fixed_income" }],
@@ -36,6 +41,15 @@ describe("validateSettings", () => {
       fixedIncomeAmount: new Decimal("1234567.8912"),
       fixedIncomeDay: 31,
       fixedIncomeAuto: true,
+    };
+    expect(validateSettings(settings)).toEqual([]);
+  });
+
+  it("accepts the largest amount NUMERIC(20,4) can store", () => {
+    const settings = {
+      ...DEFAULT_SETTINGS,
+      fixedIncomeAmount: new Decimal("9999999999999999.9999"),
+      fixedIncomeDay: 1,
     };
     expect(validateSettings(settings)).toEqual([]);
   });

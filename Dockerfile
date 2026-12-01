@@ -44,9 +44,10 @@ COPY --chown=node:node package.json ./
 COPY --chown=node:node --from=prod-deps /app/node_modules ./node_modules
 COPY --chown=node:node --from=build /app/build ./build
 # Node 22 strips TypeScript types at runtime, so these .ts files run as they are: no compile step.
-# server.ts is the production server; it and migrate.ts import the few src/ folders below.
+# server.ts is the production server; it and migrate.ts import the few files and folders below.
 COPY --chown=node:node server.ts ./
 COPY --chown=node:node scripts/migrate.ts ./scripts/migrate.ts
+COPY --chown=node:node app/lib/security-headers.ts ./app/lib/security-headers.ts
 COPY --chown=node:node src/infra/config ./src/infra/config
 COPY --chown=node:node src/infra/http ./src/infra/http
 COPY --chown=node:node src/infra/logging ./src/infra/logging

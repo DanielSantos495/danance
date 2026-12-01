@@ -1,5 +1,6 @@
 import { LogOut } from "lucide-react";
 import { data, Form, NavLink, Outlet, redirect } from "react-router";
+import { getContainer } from "@/composition/container";
 import { Brand } from "~/components/brand";
 import { ThemeSwitcher } from "~/components/theme-switcher";
 import { Button } from "~/components/ui/button";
@@ -7,6 +8,7 @@ import { es } from "~/i18n/es";
 import type { AppOutletContext } from "~/lib/app-context";
 import { useRootData } from "~/lib/root-data";
 import { getSessionWithHeaders } from "~/lib/session.server";
+import { syncThemeCookie } from "~/lib/theme.server";
 import { cn } from "~/lib/utils";
 import type { Route } from "./+types/app-layout";
 
@@ -24,6 +26,11 @@ export async function loader({ request }: Route.LoaderArgs) {
     const next = encodeURIComponent(`${url.pathname}${url.search}`);
     throw redirect(`/ingresar?next=${next}`, { headers });
   }
+  // The saved theme wins over the cookie (a new device has none): re-send the cookie when
+  // it is missing or stale, so the next server render paints the user's theme.
+  const { theme } = await getContainer().settings.getSettings(user.id);
+  const themeCookie = await syncThemeCookie(request, theme);
+  if (themeCookie) headers.append("Set-Cookie", themeCookie);
   // data(): like returning a plain object, but lets us attach response headers too.
   return data({ user }, { headers });
 }

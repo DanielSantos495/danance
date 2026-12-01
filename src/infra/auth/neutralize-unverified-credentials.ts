@@ -3,7 +3,8 @@ import type { Db } from "../db/client.ts";
 import { account as accountTable, session, user } from "../db/schema/auth.ts";
 
 /**
- * Pre-hijacking defense, run after Better Auth stores a new account row.
+ * Pre-hijacking defense, run just before Better Auth stores a new account row (from the
+ * `account.create.before` database hook), so a failure here aborts the link.
  *
  * When a social account (e.g. Google) attaches to a user whose email was never verified and
  * who has a password (`credential`) account, that password and all sessions are wiped and

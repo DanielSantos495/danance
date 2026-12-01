@@ -3,12 +3,20 @@ import { createReadableStreamFromReadable } from "@react-router/node";
 import { isbot } from "isbot";
 import type { RenderToPipeableStreamOptions } from "react-dom/server";
 import { renderToPipeableStream } from "react-dom/server";
-import type { EntryContext } from "react-router";
+import type { EntryContext, HandleErrorFunction } from "react-router";
 import { ServerRouter } from "react-router";
 import { getContainer } from "@/composition/container";
 import { buildContentSecurityPolicy, createNonce } from "~/lib/csp.server";
+import { logServerError } from "~/lib/server-errors.server";
 
 export const streamTimeout = 5_000;
+
+// handleError: React Router calls it for every error thrown in a loader, action or render.
+// Without it, the default prints to the console with console.error, which skips pino's
+// redaction (a failed query's message lists its params, e.g. a session token).
+export const handleError: HandleErrorFunction = (error, { request }) => {
+  logServerError(getContainer().logger, error, request);
+};
 
 export default function handleRequest(
   request: Request,
@@ -86,7 +94,7 @@ export default function handleRequest(
           // errors encountered during initial shell rendering since they'll
           // reject and get logged in handleDocumentRequest.
           if (shellRendered) {
-            console.error(error);
+            logServerError(getContainer().logger, error, request);
           }
         },
       },

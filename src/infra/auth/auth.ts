@@ -8,6 +8,7 @@ import { newId } from "../db/id.ts";
 import * as schema from "../db/schema/auth.ts";
 import { passwordResetEmail, verificationEmail } from "../email/templates/auth-emails.ts";
 import type { Logger } from "../logging/logger.ts";
+import { betterAuthLogger } from "./better-auth-logger.ts";
 import { neutralizeUnverifiedCredentials } from "./neutralize-unverified-credentials.ts";
 
 /**
@@ -59,6 +60,8 @@ export function createAuth({ db, env, mailer, logger }: AuthDeps) {
     // CSRF defense: state-changing requests whose Origin header is not listed here are
     // rejected, so another site cannot submit a sign-in form in the user's browser.
     trustedOrigins: [env.BETTER_AUTH_URL],
+    // Route Better Auth's own logs through pino (redaction, no query params, JSON lines).
+    logger: betterAuthLogger(logger),
 
     emailAndPassword: {
       enabled: true,
@@ -102,8 +105,8 @@ export function createAuth({ db, env, mailer, logger }: AuthDeps) {
         trustedProviders: [],
         allowDifferentEmails: false,
         // Spec §5.1: when Google verified the email, the owner gets in with Google and the
-        // squatter's unverified password stops working (our account.create.after hook
-        // deletes it). The library default (true) would refuse Google instead and push the
+        // squatter's unverified password stops working (our account.create.before hook
+        // deletes it before the Google account row is stored). The library default (true) would refuse Google instead and push the
         // owner to the email link, which would make the attacker's password valid.
         // Deprecated in better-auth 1.7: revisit this on every upgrade.
         requireLocalEmailVerified: false,
@@ -155,7 +158,9 @@ export function createAuth({ db, env, mailer, logger }: AuthDeps) {
       ipAddress: {
         // Behind a proxy every request arrives from the proxy's IP, so the real client IP
         // must come from a header. Cloudflare sets `cf-connecting-ip` and overwrites any
-        // value the client sent, so it cannot be spoofed (unlike a raw X-Forwarded-For).
+        // client value, so it is trustworthy only for traffic that went through Cloudflare.
+        // A direct hit on the Railway origin can send any value (and dodge the per-IP rate
+        // limits) until the Phase 6 origin lock lets only Cloudflare in (spec §7.6).
         ipAddressHeaders: ["cf-connecting-ip"],
       },
       // Better Auth's tables use our UUIDv7 ids too, so every id in danance sorts by time.

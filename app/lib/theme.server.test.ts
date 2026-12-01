@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readTheme, themeCookieHeader } from "./theme.server";
+import { readTheme, syncThemeCookie, themeCookieHeader } from "./theme.server";
 
 // A Set-Cookie value ("theme=...; Path=/; ...") starts with the "name=value" pair a browser
 // sends back in its Cookie header, so the first segment simulates the next request.
@@ -30,5 +30,18 @@ describe("theme cookie", () => {
   it("is Secure when the app runs on https", async () => {
     vi.stubEnv("BETTER_AUTH_URL", "https://danance.example.com");
     expect(await themeCookieHeader("light")).toMatch(/Secure/i);
+  });
+
+  it("re-sends the saved theme when the cookie is missing or differs", async () => {
+    const missing = await syncThemeCookie(new Request("http://x/"), "dark");
+    expect(missing).toMatch(/^theme=/);
+    expect(await readTheme(requestWithCookie(missing ?? ""))).toBe("dark");
+    const stale = requestWithCookie(await themeCookieHeader("light"));
+    expect(await syncThemeCookie(stale, "dark")).toBe(await themeCookieHeader("dark"));
+  });
+
+  it("sends nothing when the cookie already matches the saved theme", async () => {
+    const current = requestWithCookie(await themeCookieHeader("system"));
+    expect(await syncThemeCookie(current, "system")).toBeNull();
   });
 });

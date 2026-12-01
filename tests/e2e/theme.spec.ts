@@ -23,3 +23,19 @@ test("persists the theme for signed-in users", async ({ page }) => {
   await page.goto("/ajustes");
   await expect(page.getByLabel(es.theme.label, { exact: true })).toHaveValue("dark");
 });
+
+test("restores the saved theme on a device without the theme cookie", async ({ page, context }) => {
+  await signUpAndVerify(page, newUser());
+  await page.getByRole("button", { name: es.theme.dark }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+
+  // Same session, but no theme cookie: like signing in on a new phone.
+  await context.clearCookies({ name: "theme" });
+
+  // The protected layout re-sends the cookie from the saved setting...
+  const response = await page.request.get("/");
+  expect(response.headers()["set-cookie"] ?? "").toMatch(/theme=/);
+  // ...so the next server render already uses the saved theme.
+  await page.goto("/ajustes");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});

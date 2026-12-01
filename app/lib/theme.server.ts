@@ -23,15 +23,30 @@ function themeCookie() {
 
 const themeSchema = z.enum(THEMES);
 
-/** The theme stored in the request's `theme` cookie; missing or invalid values give "system". */
-export async function readTheme(request: Request): Promise<Theme> {
+// The cookie's valid theme, or null when it is missing or invalid.
+async function readThemeCookie(request: Request): Promise<Theme | null> {
   // A cookie is user input like any other: anyone can edit it in devtools, so validate it.
   const raw: unknown = await themeCookie().parse(request.headers.get("cookie"));
   const parsed = themeSchema.safeParse(raw);
-  return parsed.success ? parsed.data : "system";
+  return parsed.success ? parsed.data : null;
+}
+
+/** The theme stored in the request's `theme` cookie; missing or invalid values give "system". */
+export async function readTheme(request: Request): Promise<Theme> {
+  return (await readThemeCookie(request)) ?? "system";
 }
 
 /** A `Set-Cookie` header value that stores `theme` for one year. */
 export function themeCookieHeader(theme: Theme): Promise<string> {
   return themeCookie().serialize(theme);
+}
+
+/**
+ * For signed-in users the saved setting is the source of truth. Returns the `Set-Cookie`
+ * value that brings the request's cookie in line with `saved`, or null when it already is.
+ */
+// The cookie is only a cache of the database value: a new device (or a cleared cookie) gets
+// it re-sent here, and the next server render uses it.
+export async function syncThemeCookie(request: Request, saved: Theme): Promise<string | null> {
+  return (await readThemeCookie(request)) === saved ? null : themeCookieHeader(saved);
 }

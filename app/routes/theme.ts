@@ -25,7 +25,8 @@ export async function action({ request }: Route.ActionArgs) {
 
   const { user, setCookie } = await getSessionWithHeaders(request);
   for (const cookie of setCookie) headers.append("Set-Cookie", cookie);
-  // Signed in: also save it in the user's settings, so it follows them to other devices.
+  // Signed in: also save it in the user's settings. That saved value is the source of truth:
+  // the app layout re-sends this cookie from it on any device that lacks it or differs.
   if (user) await getContainer().settings.updateSettings(user.id, { theme });
 
   // Post/Redirect/Get: answering a POST with a redirect means a browser refresh repeats

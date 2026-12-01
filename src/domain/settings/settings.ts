@@ -1,4 +1,4 @@
-import type Decimal from "decimal.js";
+import Decimal from "decimal.js";
 
 // `as const` tuples: the runtime list (used by validation and DB CHECKs) and the union type
 // are derived from one source, so they cannot drift apart.
@@ -40,6 +40,10 @@ export type SettingsIssue = {
 };
 
 const MAX_DECIMALS = 4;
+// NUMERIC(20,4) = 20 digits in total, 4 after the point, so at most 16 before it. Postgres
+// rejects anything larger with an overflow error, so catch it here as a validation issue.
+const MAX_INTEGER_DIGITS = 16;
+const AMOUNT_LIMIT = new Decimal(10).pow(MAX_INTEGER_DIGITS);
 
 /** Pure validation: returns every problem found (an empty array means valid). */
 export function validateSettings(settings: UserSettings): SettingsIssue[] {
@@ -55,8 +59,9 @@ export function validateSettings(settings: UserSettings): SettingsIssue[] {
   }
   if (amount !== null) {
     if (!amount.isFinite()) issues.push({ field: "fixedIncomeAmount", code: "invalid" });
-    else if (amount.lte(0)) issues.push({ field: "fixedIncomeAmount", code: "out_of_range" });
-    else if (amount.decimalPlaces() > MAX_DECIMALS) {
+    else if (amount.lte(0) || amount.gte(AMOUNT_LIMIT)) {
+      issues.push({ field: "fixedIncomeAmount", code: "out_of_range" });
+    } else if (amount.decimalPlaces() > MAX_DECIMALS) {
       issues.push({ field: "fixedIncomeAmount", code: "invalid" });
     }
   }
