@@ -10,11 +10,17 @@ export type Db = NodePgDatabase<typeof schema>;
  * query; opening a new connection for every request would be slow, like re-doing a TLS
  * handshake on each fetch.
  */
-export function createDb(url: string): { db: Db; pool: Pool } {
-  const pool = new Pool({ connectionString: url });
+export function createDb(
+  url: string,
+  onError: (error: Error) => void = () => {},
+): { db: Db; pool: Pool } {
+  // connectionTimeoutMillis: give up on a connect attempt after 5s. Without it, attempts
+  // to an unreachable (black-holed) host hang forever and slowly exhaust the pool (max 10).
+  const pool = new Pool({ connectionString: url, connectionTimeoutMillis: 5000 });
   // Without a listener, an error on an idle pooled connection (e.g. Postgres restarts)
-  // would crash the whole process as an unhandled 'error' event.
-  pool.on("error", () => {});
+  // would crash the whole process as an unhandled 'error' event. The caller decides how to
+  // report it (the container logs it); the default only keeps the process alive.
+  pool.on("error", onError);
   const db = drizzle(pool, { schema, casing: "snake_case" });
   return { db, pool };
 }

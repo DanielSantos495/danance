@@ -21,7 +21,9 @@ export function getContainer(): Container {
   if (container) return container;
   const env = getEnv();
   const logger = createLogger({ level: env.LOG_LEVEL });
-  const { db, pool } = createDb(env.DATABASE_URL);
+  const { db, pool } = createDb(env.DATABASE_URL, (err) =>
+    logger.error({ err }, "pg idle client error"),
+  );
   container = { env, logger, db, pingDatabase: () => pingDatabase(pool) };
   return container;
 }
