@@ -14,14 +14,12 @@ test("renders the chosen theme on the server", async ({ page }) => {
   expect(html).toContain('data-theme="dark"');
 });
 
-// test.fixme: a known-pending test. Playwright skips it and lists it as "fixme", so it can't
-// be forgotten. Task 10 (the settings page) removes the fixme.
-test.fixme("persists the theme for signed-in users", async ({ page }) => {
+test("persists the theme for signed-in users", async ({ page }) => {
   await signUpAndVerify(page, newUser());
   await page.getByRole("button", { name: es.theme.dark }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
   // The settings page shows the value saved in the database for this user.
   await page.goto("/ajustes");
-  await expect(page.getByLabel(es.theme.label)).toContainText(es.theme.dark);
+  await expect(page.getByLabel(es.theme.label, { exact: true })).toHaveValue("dark");
 });

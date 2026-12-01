@@ -101,7 +101,67 @@ export const es = {
   },
   settings: {
     title: "Ajustes",
-    comingSoon: "Muy pronto podrás configurar tu moneda, ingreso fijo y conexiones desde aquí.",
+    description: "Ajusta tu moneda, tu ingreso fijo y las conexiones con otros servicios.",
+    save: "Guardar cambios",
+    saving: "Guardando…",
+    saved: "Ajustes guardados.",
+    general: {
+      title: "General",
+      baseCurrency: "Moneda base",
+      timezone: "Zona horaria",
+      theme: "Tema",
+    },
+    fixedIncome: {
+      title: "Ingreso fijo",
+      description: "Tu sueldo u otro ingreso que se repite cada mes.",
+      amount: "Monto mensual",
+      amountHint: "Usa puntos para los miles y coma para los decimales. Ej.: 8.000.000",
+      day: "Día del mes",
+      auto: "Registrar automáticamente cada mes",
+    },
+    leftovers: {
+      title: "Sobrantes",
+      description: "Cada cuánto te recordamos revisar lo que te sobró.",
+      reviewEveryDays: "Recordatorio (días)",
+    },
+    ai: {
+      title: "Inteligencia artificial",
+      description: "Elige el modelo y guarda tu propia clave de API.",
+      model: "Modelo",
+      apiKey: "Clave de API de Anthropic",
+    },
+    market: {
+      title: "Datos de mercado",
+      description: "Conecta Profit para consultar precios de tu portafolio.",
+      token: "Token de Profit",
+    },
+    secret: {
+      endsIn: "Termina en",
+      updatedOn: (date: string) => `Actualizada el ${date}`,
+      replaceLabel: "Nuevo valor",
+      save: "Guardar clave",
+      replace: "Reemplazar",
+      remove: "Eliminar",
+      writeOnly: "Por seguridad, nunca volvemos a mostrar el valor guardado.",
+    },
+    secretSaved: "Guardada",
+    secretErrors: {
+      invalid: "La clave no es válida: debe tener entre 8 y 512 caracteres y no incluir espacios.",
+    },
+    errors: {
+      required_together:
+        "El monto y el día del ingreso fijo van juntos: completa ambos o déjalos vacíos.",
+      out_of_range: "Este valor está fuera del rango permitido.",
+      invalid: "Este valor no es válido.",
+      requires_fixed_income:
+        "Para registrar el ingreso automáticamente, define primero el monto y el día.",
+    },
+    currencies: { COP: "Peso colombiano (COP)", USD: "Dólar estadounidense (USD)" },
+    models: {
+      "claude-opus-5-5": "Claude Opus 5.5",
+      "claude-sonnet-5-5": "Claude Sonnet 5.5",
+      "claude-haiku-5-5": "Claude Haiku 5.5",
+    },
   },
   errors: {
     title: "Algo salió mal",
