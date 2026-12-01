@@ -10,6 +10,7 @@ import {
 } from "react-router";
 import { getContainer } from "@/composition/container";
 import { es } from "~/i18n/es";
+import { securityMiddleware } from "~/lib/security.server";
 import { readTheme } from "~/lib/theme.server";
 import type { Route } from "./+types/root";
 import "./app.css";
@@ -83,3 +84,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
     </main>
   );
 }
+
+// Server middleware: runs for every document, `.data` and resource-route request. Applies the
+// origin check (CSRF) and the security headers (see app/lib/security.server.ts).
+export const middleware = [securityMiddleware];
