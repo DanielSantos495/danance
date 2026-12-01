@@ -7,16 +7,32 @@ import { getContainer } from "@/composition/container";
 export type SessionUser = { id: string; name: string; email: string };
 
 /**
- * Reads the session cookie from the request and returns its user, or null when signed out.
+ * Reads the session cookie and returns its user (or null) plus every `Set-Cookie` value
+ * Better Auth wants sent back. Loaders must forward `setCookie` on their response.
  */
+// Sliding session: once a session is older than `updateAge`, Better Auth extends its expiry
+// and re-issues the cookie in a Set-Cookie header. `returnHeaders: true` hands us that
+// header; dropping it would log active users out on a fixed schedule anyway.
 // Cookie-based session: the browser sends the `httpOnly` cookie automatically with each
-// request; Better Auth looks up the matching session row, so JavaScript in the page never
-// sees the token (unlike a token kept in localStorage).
+// request, so JavaScript in the page never sees the token (unlike localStorage).
+export async function getSessionWithHeaders(
+  request: Request,
+): Promise<{ user: SessionUser | null; setCookie: string[] }> {
+  const { headers, response } = await getContainer().auth.api.getSession({
+    headers: request.headers,
+    returnHeaders: true,
+  });
+  // getSetCookie() keeps each cookie separate; `get("set-cookie")` would join them with
+  // commas, which breaks because cookie dates contain commas too.
+  const setCookie = headers.getSetCookie();
+  if (!response) return { user: null, setCookie };
+  const { id, name, email } = response.user;
+  return { user: { id, name, email }, setCookie };
+}
+
+/** The signed-in user, or null when signed out. Ignores any refreshed cookie. */
 export async function getSessionUser(request: Request): Promise<SessionUser | null> {
-  const result = await getContainer().auth.api.getSession({ headers: request.headers });
-  if (!result) return null;
-  const { id, name, email } = result.user;
-  return { id, name, email };
+  return (await getSessionWithHeaders(request)).user;
 }
 
 /**
@@ -27,8 +43,9 @@ export async function requireUser(request: Request): Promise<SessionUser> {
   const user = await getSessionUser(request);
   if (user) return user;
   const url = new URL(request.url);
-  // Only the path+query goes into `next`, never a full URL, so the sign-in page can't be
-  // turned into an open redirect to another site.
+  // `next` carries only this app's path+query. It is still user-controllable, so the
+  // sign-in page must accept it only when it starts with a single "/" (not "//" or a full
+  // URL), or it becomes an open redirect to another site.
   const next = encodeURIComponent(`${url.pathname}${url.search}`);
   // Throwing a Response from a loader stops it right here; React Router sends the redirect,
   // like `return redirect()` but usable from inside a helper function.

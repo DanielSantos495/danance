@@ -111,13 +111,25 @@ export function createAuth({ db, env, mailer, logger }: AuthDeps) {
     },
 
     // Database hooks: callbacks Better Auth runs around its own writes, like a Shopify
-    // webhook that fires after an order is created. Here: after an OAuth account is
+    // webhook that fires when an order is created. Here: BEFORE an OAuth account row is
     // stored, apply the pre-hijacking defense (see neutralize-unverified-credentials.ts).
     databaseHooks: {
       account: {
         create: {
-          after: async (account) => {
-            await neutralizeUnverifiedCredentials(db, account);
+          // `before`, not `after`: the OAuth callback has no outer transaction, so an `after`
+          // hook that failed would leave the Google link committed, and later Google sign-ins
+          // would never re-run it. Failing here aborts the insert, so a retry runs it again
+          // (fail closed: no link until the unproven password is gone).
+          before: async (account) => {
+            if (account.providerId === "credential") return;
+            const result = await neutralizeUnverifiedCredentials(db, account);
+            // Audit trail without personal data: the id is enough to investigate.
+            if (result === "neutralized") {
+              logger.warn(
+                { userId: account.userId },
+                "neutralized unverified password account on social link",
+              );
+            }
           },
         },
       },
