@@ -1,0 +1,91 @@
+import type { SecretProvider } from "../../domain/secrets/secret-provider.ts";
+import {
+  DEFAULT_SETTINGS,
+  type SettingsIssue,
+  type UserSettings,
+  validateSettings,
+} from "../../domain/settings/settings.ts";
+import type {
+  SecretMeta,
+  UserSecretRepository,
+} from "../../ports/repositories/user-secret-repository.ts";
+import type { UserSettingsRepository } from "../../ports/repositories/user-settings-repository.ts";
+import type { SecretVault } from "../../ports/secret-vault.ts";
+import { secretAad } from "./aad.ts";
+
+export class InvalidSettingsError extends Error {
+  constructor(readonly issues: SettingsIssue[]) {
+    super("Invalid settings");
+    this.name = "InvalidSettingsError";
+  }
+}
+
+export class InvalidSecretError extends Error {
+  constructor() {
+    super("Invalid secret");
+    this.name = "InvalidSecretError";
+  }
+}
+
+export interface SettingsUseCases {
+  getSettings(userId: string): Promise<UserSettings>;
+  updateSettings(userId: string, patch: Partial<UserSettings>): Promise<UserSettings>;
+  listSecrets(userId: string): Promise<SecretMeta[]>;
+  saveSecret(userId: string, provider: SecretProvider, value: string): Promise<SecretMeta>;
+  removeSecret(userId: string, provider: SecretProvider): Promise<void>;
+}
+
+type Deps = {
+  settings: UserSettingsRepository;
+  secrets: UserSecretRepository;
+  vault: SecretVault;
+};
+
+const MIN_SECRET_LENGTH = 8;
+const MAX_SECRET_LENGTH = 512;
+
+/**
+ * Use cases receive their dependencies as arguments (dependency injection), so tests pass
+ * in-memory fakes and production passes the Drizzle repositories.
+ */
+export function createSettingsUseCases(deps: Deps): SettingsUseCases {
+  async function getSettings(userId: string): Promise<UserSettings> {
+    return (await deps.settings.find(userId)) ?? DEFAULT_SETTINGS;
+  }
+
+  return {
+    getSettings,
+    async updateSettings(userId, patch) {
+      // Merge the patch over what is stored, then validate the WHOLE result: rules like
+      // "auto requires an amount" depend on fields the patch may not mention.
+      const merged = { ...(await getSettings(userId)), ...patch };
+      const issues = validateSettings(merged);
+      if (issues.length > 0) throw new InvalidSettingsError(issues);
+      await deps.settings.save(userId, merged);
+      return merged;
+    },
+    listSecrets: (userId) => deps.secrets.listMeta(userId),
+    async saveSecret(userId, provider, value) {
+      const token = value.trim();
+      if (
+        token.length < MIN_SECRET_LENGTH ||
+        token.length > MAX_SECRET_LENGTH ||
+        /\s/.test(token)
+      ) {
+        throw new InvalidSecretError();
+      }
+      const last4 = token.slice(-4);
+      // Write-only secret: only the ciphertext and a 4-char hint are stored or returned.
+      await deps.secrets.save(
+        userId,
+        provider,
+        deps.vault.encrypt(token, secretAad(userId, provider)),
+        last4,
+      );
+      return { provider, last4, updatedAt: new Date() };
+    },
+    async removeSecret(userId, provider) {
+      await deps.secrets.remove(userId, provider);
+    },
+  };
+}

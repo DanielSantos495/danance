@@ -28,7 +28,8 @@ module.exports = {
       name: "domain-is-pure",
       severity: "error",
       comment: "src/domain may only import from src/domain and decimal.js.",
-      from: { path: "^src/domain/" },
+      // Test files may import the test runner (vitest); only production code must stay pure.
+      from: { path: "^src/domain/", pathNot: "\\.test\\.ts$" },
       to: { pathNot: ["^src/domain/", "(^|node_modules/)decimal\\.js(/|$)"] },
     },
     {

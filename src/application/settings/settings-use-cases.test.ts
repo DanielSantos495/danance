@@ -1,0 +1,76 @@
+import Decimal from "decimal.js";
+import { beforeEach, describe, expect, it } from "vitest";
+import { createInMemoryUserSecretRepository } from "../../../tests/fakes/in-memory-user-secret-repository.ts";
+import { createInMemoryUserSettingsRepository } from "../../../tests/fakes/in-memory-user-settings-repository.ts";
+import { createTestVault } from "../../../tests/fakes/test-vault.ts";
+import { DEFAULT_SETTINGS } from "../../domain/settings/settings.ts";
+import { secretAad } from "./aad.ts";
+import {
+  createSettingsUseCases,
+  InvalidSecretError,
+  InvalidSettingsError,
+} from "./settings-use-cases.ts";
+
+// Fakes: working in-memory repositories; the vault is the real AES adapter with a test key.
+const vault = createTestVault();
+
+let settingsRepo = createInMemoryUserSettingsRepository();
+let secretsRepo = createInMemoryUserSecretRepository();
+let uc = createSettingsUseCases({ settings: settingsRepo, secrets: secretsRepo, vault });
+
+beforeEach(() => {
+  settingsRepo = createInMemoryUserSettingsRepository();
+  secretsRepo = createInMemoryUserSecretRepository();
+  uc = createSettingsUseCases({ settings: settingsRepo, secrets: secretsRepo, vault });
+});
+
+describe("settings", () => {
+  it("returns defaults for a user without settings", async () => {
+    expect(await uc.getSettings("u1")).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it("merges and persists a valid patch", async () => {
+    await uc.updateSettings("u1", {
+      fixedIncomeAmount: new Decimal("8000000"),
+      fixedIncomeDay: 15,
+      fixedIncomeAuto: true,
+    });
+    expect((await uc.getSettings("u1")).fixedIncomeDay).toBe(15);
+  });
+
+  it("rejects an invalid patch and saves nothing", async () => {
+    await expect(uc.updateSettings("u1", { fixedIncomeAuto: true })).rejects.toBeInstanceOf(
+      InvalidSettingsError,
+    );
+    expect(await settingsRepo.find("u1")).toBeNull();
+  });
+});
+
+describe("secrets", () => {
+  it("stores a secret encrypted and bound to the user and provider", async () => {
+    const meta = await uc.saveSecret("u1", "profit", "  pk_test_ABCDEFGH1234  ");
+    expect(meta).toMatchObject({ provider: "profit", last4: "1234" });
+    const stored = await secretsRepo.find("u1", "profit");
+    expect(Buffer.from(stored!.ciphertext).toString("utf8")).not.toContain("ABCDEFGH");
+    expect(vault.decrypt(stored!, secretAad("u1", "profit"))).toBe("pk_test_ABCDEFGH1234");
+  });
+
+  it("lists metadata only", async () => {
+    await uc.saveSecret("u1", "profit", "pk_test_ABCDEFGH1234");
+    const list = await uc.listSecrets("u1");
+    expect(Object.keys(list[0]!).sort()).toEqual(["last4", "provider", "updatedAt"]);
+  });
+
+  it.each(["short", "has space inside", "x".repeat(513)])(
+    "rejects the secret %s",
+    async (value) => {
+      await expect(uc.saveSecret("u1", "profit", value)).rejects.toBeInstanceOf(InvalidSecretError);
+    },
+  );
+
+  it("removes a secret", async () => {
+    await uc.saveSecret("u1", "profit", "pk_test_ABCDEFGH1234");
+    await uc.removeSecret("u1", "profit");
+    expect(await uc.listSecrets("u1")).toEqual([]);
+  });
+});
