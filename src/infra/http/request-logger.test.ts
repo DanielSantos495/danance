@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events";
 import { describe, expect, it } from "vitest";
 import { createLogger } from "../logging/logger.ts";
-import { requestLogger } from "./request-logger.ts";
+import { redactPath, requestLogger } from "./request-logger.ts";
 
 function setup() {
   const lines: string[] = [];
@@ -35,5 +35,16 @@ describe("requestLogger", () => {
       status: 302,
     });
     expect(typeof entry.durationMs).toBe("number");
+  });
+
+  it("redacts the reset-password token carried in the path", () => {
+    const { lines, middleware } = setup();
+    run(middleware, "/api/auth/reset-password/SECRET123?callbackURL=/x");
+    expect(lines.join("")).not.toContain("SECRET123");
+    expect(JSON.parse(lines[0] ?? "{}").path).toBe("/api/auth/reset-password/:token");
+  });
+
+  it("leaves ordinary paths untouched", () => {
+    expect(redactPath("/ingresar")).toBe("/ingresar");
   });
 });
