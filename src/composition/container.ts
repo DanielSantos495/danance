@@ -1,4 +1,5 @@
 import { Resend } from "resend";
+import { type Auth, createAuth } from "../infra/auth/auth.ts";
 import { type Env, getEnv } from "../infra/config/env.ts";
 import type { Db } from "../infra/db/client.ts";
 import { createDb, pingDatabase } from "../infra/db/client.ts";
@@ -12,6 +13,7 @@ export interface Container {
   logger: Logger;
   db: Db;
   mailer: Mailer;
+  auth: Auth;
   pingDatabase(): Promise<boolean>;
 }
 
@@ -35,6 +37,8 @@ export function getContainer(): Container {
     env.MAIL_TRANSPORT === "outbox"
       ? createOutboxMailer({ dir: env.OUTBOX_DIR })
       : createResendMailer({ client: new Resend(env.RESEND_API_KEY), from: env.MAIL_FROM });
-  container = { env, logger, db, mailer, pingDatabase: () => pingDatabase(pool) };
+  // Built once and shared by every request, like the db pool (no per-request setup cost).
+  const auth = createAuth({ db, env, mailer, logger });
+  container = { env, logger, db, mailer, auth, pingDatabase: () => pingDatabase(pool) };
   return container;
 }
