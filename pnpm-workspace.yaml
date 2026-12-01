@@ -9,4 +9,7 @@ strictDepBuilds: true
 
 # Packages allowed to run install/build scripts. Add one only when it is proven
 # necessary, with a comment saying why.
-allowBuilds: {}
+allowBuilds:
+  # drizzle-kit bundles esbuild. Its postinstall only pre-validates the platform binary,
+  # which already arrives through optional dependencies, so the script is not needed.
+  esbuild: false

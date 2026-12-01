@@ -1,0 +1,25 @@
+# Local infrastructure for development and tests: `docker compose up -d postgres`.
+# Compose describes containers declaratively, like a package.json for services.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: danance
+      POSTGRES_PASSWORD: danance
+      POSTGRES_DB: danance
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # Named volume: data survives `docker compose down` (only `down -v` wipes it).
+      - postgres_data:/var/lib/postgresql/data
+      # Scripts in this folder run once, the first time the volume is created.
+      - ./docker/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # Healthy only when Postgres accepts connections, so dependents can wait for it.
+      test: ["CMD-SHELL", "pg_isready -U danance -d danance"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres_data:
