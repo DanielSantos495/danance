@@ -11,10 +11,20 @@ export default defineConfig(({ mode }) => {
     process.env[key] ??= value;
   }
 
+  // The same-origin check compares the browser's Origin with BETTER_AUTH_URL, so the dev
+  // server must listen on that exact port. strictPort makes Vite fail loudly when the port
+  // is busy instead of silently moving to the next one (which would turn every form POST
+  // into a 403).
+  const appUrl = new URL(process.env.BETTER_AUTH_URL ?? "http://localhost:5173");
+
   return {
     plugins: [tailwindcss(), reactRouter()],
     resolve: {
       tsconfigPaths: true,
+    },
+    server: {
+      port: Number(appUrl.port || 5173),
+      strictPort: true,
     },
   };
 });
