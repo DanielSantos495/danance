@@ -7,6 +7,7 @@ import { Button } from "~/components/ui/button";
 import { es } from "~/i18n/es";
 import type { AppOutletContext } from "~/lib/app-context";
 import { useRootData } from "~/lib/root-data";
+import { pagePathFor } from "~/lib/safe-redirect";
 import { getSessionWithHeaders } from "~/lib/session.server";
 import { syncThemeCookie } from "~/lib/theme.server";
 import { cn } from "~/lib/utils";
@@ -22,8 +23,8 @@ export async function loader({ request }: Route.LoaderArgs) {
   const headers = new Headers();
   for (const cookie of setCookie) headers.append("Set-Cookie", cookie);
   if (!user) {
-    const url = new URL(request.url);
-    const next = encodeURIComponent(`${url.pathname}${url.search}`);
+    // pagePathFor: a client navigation arrives as "/ajustes.data"; remember "/ajustes".
+    const next = encodeURIComponent(pagePathFor(new URL(request.url)));
     throw redirect(`/ingresar?next=${next}`, { headers });
   }
   // The saved theme wins over the cookie (a new device has none): re-send the cookie when

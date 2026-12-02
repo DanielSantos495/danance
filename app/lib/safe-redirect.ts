@@ -20,3 +20,21 @@ export function safeRedirectPath(value: unknown, fallback = "/"): string {
   if (CONTROL_CHARS.test(value)) return fallback;
   return value;
 }
+
+/**
+ * The page path ("/ajustes?tab=ia") behind a request URL, for the `next` param of a
+ * sign-in redirect.
+ */
+// Single fetch: when React Router navigates on the client, loaders run through a data
+// request to "<path>.data" ("/_.data" for the home page) plus an internal `_routes`
+// param. A redirect thrown from that request must remember the page, not the data URL:
+// otherwise the user lands on raw loader data after signing in or verifying their email.
+export function pagePathFor(url: URL): string {
+  let pathname = url.pathname;
+  if (pathname === "/_.data") pathname = "/";
+  else if (pathname.endsWith(".data")) pathname = pathname.slice(0, -".data".length);
+  const params = new URLSearchParams(url.search);
+  params.delete("_routes");
+  const search = params.toString();
+  return search ? `${pathname}?${search}` : pathname;
+}

@@ -2,6 +2,7 @@
 // session lookup (and the database behind it) can never leak into the client bundle.
 import { redirect } from "react-router";
 import { getContainer } from "@/composition/container";
+import { pagePathFor } from "./safe-redirect";
 
 /** The signed-in user, trimmed to what pages need. */
 export type SessionUser = { id: string; name: string; email: string };
@@ -42,11 +43,11 @@ export async function getSessionUser(request: Request): Promise<SessionUser | nu
 export async function requireUser(request: Request): Promise<SessionUser> {
   const user = await getSessionUser(request);
   if (user) return user;
-  const url = new URL(request.url);
-  // `next` carries only this app's path+query. It is still user-controllable, so the
-  // sign-in page must accept it only when it starts with a single "/" (not "//" or a full
-  // URL), or it becomes an open redirect to another site.
-  const next = encodeURIComponent(`${url.pathname}${url.search}`);
+  // `next` carries only this app's page path+query (never the "*.data" URL of a client
+  // navigation). It is still user-controllable, so the sign-in page must accept it only
+  // when it starts with a single "/" (not "//" or a full URL), or it becomes an open
+  // redirect to another site.
+  const next = encodeURIComponent(pagePathFor(new URL(request.url)));
   // Throwing a Response from a loader stops it right here; React Router sends the redirect,
   // like `return redirect()` but usable from inside a helper function.
   throw redirect(`/ingresar?next=${next}`);

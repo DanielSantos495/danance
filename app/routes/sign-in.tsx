@@ -12,7 +12,7 @@ import { es } from "~/i18n/es";
 import { authClient, authErrorMessage, CAPTCHA_HEADER } from "~/lib/auth-client";
 import { textField } from "~/lib/form-data";
 import { useRootData } from "~/lib/root-data";
-import { safeRedirectPath } from "~/lib/safe-redirect";
+import { pagePathFor, safeRedirectPath } from "~/lib/safe-redirect";
 import type { Route } from "./+types/sign-in";
 
 // The query string is user input too: Zod turns it into a typed object with safe defaults.
@@ -30,7 +30,8 @@ export function loader({ request }: Route.LoaderArgs) {
   const search = searchSchema.parse(Object.fromEntries(new URL(request.url).searchParams));
   return {
     // Validated on the server, so the page only ever navigates to one of our own paths.
-    next: safeRedirectPath(search.next),
+    // pagePathFor also repairs an old "/_.data"-style `next` into the page path.
+    next: pagePathFor(new URL(safeRedirectPath(search.next), "http://localhost")),
     linkInvalid: search.error !== undefined || search.enlace === "verificacion",
     passwordChanged: search.contrasena === "actualizada",
   };
