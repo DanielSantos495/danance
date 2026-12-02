@@ -29,6 +29,8 @@ export class InvalidSecretError extends Error {
 
 export interface SettingsUseCases {
   getSettings(userId: string): Promise<UserSettings>;
+  /** The settings the user saved, or null when they never saved any (no defaults filled in). */
+  findSettings(userId: string): Promise<UserSettings | null>;
   updateSettings(userId: string, patch: Partial<UserSettings>): Promise<UserSettings>;
   listSecrets(userId: string): Promise<SecretMeta[]>;
   saveSecret(userId: string, provider: SecretProvider, value: string): Promise<SecretMeta>;
@@ -55,6 +57,9 @@ export function createSettingsUseCases(deps: Deps): SettingsUseCases {
 
   return {
     getSettings,
+    // `T | null` instead of defaults: callers that must tell "chose system" apart from
+    // "never chose" (the theme cookie sync) need to know whether a row exists at all.
+    findSettings: (userId) => deps.settings.find(userId),
     async updateSettings(userId, patch) {
       // Merge the patch over what is stored, then validate the WHOLE result: rules like
       // "auto requires an amount" depend on fields the patch may not mention.

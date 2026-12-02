@@ -10,6 +10,7 @@ import { passwordResetEmail, verificationEmail } from "../email/templates/auth-e
 import type { Logger } from "../logging/logger.ts";
 import { betterAuthLogger } from "./better-auth-logger.ts";
 import { neutralizeUnverifiedCredentials } from "./neutralize-unverified-credentials.ts";
+import { safeAuthHandler } from "./safe-auth-handler.ts";
 
 /**
  * Per-IP limits for the endpoints attackers hammer: `window` is in seconds, `max` is how
@@ -50,7 +51,7 @@ export function createAuth({ db, env, mailer, logger }: AuthDeps) {
         }
       : undefined;
 
-  return betterAuth({
+  const auth = betterAuth({
     // Adapter: Better Auth speaks a generic "adapter" interface; this one translates its
     // calls into Drizzle queries against our own tables (ports and adapters again).
     database: drizzleAdapter(db, { provider: "pg", schema }),
@@ -62,6 +63,11 @@ export function createAuth({ db, env, mailer, logger }: AuthDeps) {
     trustedOrigins: [env.BETTER_AUTH_URL],
     // Route Better Auth's own logs through pino (redaction, no query params, JSON lines).
     logger: betterAuthLogger(logger),
+    // Rethrow, don't print: for an unexpected (non-APIError) error, better-call's router would
+    // otherwise `console.error` it, query params and all. With `throw`, it leaves
+    // `auth.handler` and safeAuthHandler below logs it. APIErrors (4xx, and the 500s Better
+    // Auth raises and logs itself) are still turned into their normal responses.
+    onAPIError: { throw: true },
 
     emailAndPassword: {
       enabled: true,
@@ -174,6 +180,11 @@ export function createAuth({ db, env, mailer, logger }: AuthDeps) {
       captcha({ provider: "cloudflare-turnstile", secretKey: env.TURNSTILE_SECRET_KEY }),
     ],
   });
+
+  // Object spread with an override: same instance (api, options, $Infer...) but a `handler`
+  // that catches what `onAPIError.throw` lets through. Every caller of auth.handler (the
+  // /api/auth route, tests) gets the safe version; nobody can forget to wrap it.
+  return { ...auth, handler: safeAuthHandler(auth.handler, logger) };
 }
 
 // ReturnType<typeof f>: derive the type from the function instead of writing it by hand,

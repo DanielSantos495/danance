@@ -29,6 +29,12 @@ describe("settings", () => {
     expect(await uc.getSettings("u1")).toEqual(DEFAULT_SETTINGS);
   });
 
+  it("finds no saved settings until the user saves some", async () => {
+    expect(await uc.findSettings("u1")).toBeNull();
+    await uc.updateSettings("u1", { theme: "dark" });
+    expect(await uc.findSettings("u1")).toMatchObject({ theme: "dark" });
+  });
+
   it("merges and persists a valid patch", async () => {
     await uc.updateSettings("u1", {
       fixedIncomeAmount: new Decimal("8000000"),

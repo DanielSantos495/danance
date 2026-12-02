@@ -27,9 +27,10 @@ export async function loader({ request }: Route.LoaderArgs) {
     throw redirect(`/ingresar?next=${next}`, { headers });
   }
   // The saved theme wins over the cookie (a new device has none): re-send the cookie when
-  // it is missing or stale, so the next server render paints the user's theme.
-  const { theme } = await getContainer().settings.getSettings(user.id);
-  const themeCookie = await syncThemeCookie(request, theme);
+  // it is missing or stale, so the next server render paints the user's theme. Only when the
+  // user saved one: otherwise the default ("system") would erase a theme picked signed out.
+  const saved = await getContainer().settings.findSettings(user.id);
+  const themeCookie = saved ? await syncThemeCookie(request, saved.theme) : null;
   if (themeCookie) headers.append("Set-Cookie", themeCookie);
   // data(): like returning a plain object, but lets us attach response headers too.
   return data({ user }, { headers });

@@ -39,3 +39,27 @@ test("restores the saved theme on a device without the theme cookie", async ({ p
   await page.goto("/ajustes");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });
+
+test("keeps the theme chosen while signed out for a user with no saved theme", async ({
+  page,
+  baseURL,
+}) => {
+  // Signed out, the theme action only sets the cookie (there is no user row to save it to).
+  // Origin is set as a browser would: the app rejects cross-origin POSTs.
+  const chosen = await page.request.post("/preferencias/tema", {
+    form: { theme: "dark" },
+    headers: { Origin: baseURL ?? "" },
+    maxRedirects: 0,
+  });
+  expect(chosen.status()).toBe(302);
+
+  await signUpAndVerify(page, newUser());
+
+  // A brand-new user has nothing saved, so the protected layout must not overwrite the
+  // cookie with the default ("system")...
+  const response = await page.request.get("/");
+  expect(response.headers()["set-cookie"] ?? "").not.toMatch(/theme=/);
+  // ...and later server renders still paint the theme they picked.
+  await page.goto("/ajustes");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});
