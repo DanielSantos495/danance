@@ -1,0 +1,15 @@
+# pnpm 11 reads its settings from this file (not from package.json or .npmrc).
+
+# Supply-chain guard: only install versions published at least 24h ago (1440 minutes),
+# so a freshly hijacked release cannot reach us before the community notices it.
+minimumReleaseAge: 1440
+
+# Fail the install when a dependency has a build script we have not approved.
+strictDepBuilds: true
+
+# Packages allowed to run install/build scripts. Add one only when it is proven
+# necessary, with a comment saying why.
+allowBuilds:
+  # drizzle-kit bundles esbuild. Its postinstall only pre-validates the platform binary,
+  # which already arrives through optional dependencies, so the script is not needed.
+  esbuild: false

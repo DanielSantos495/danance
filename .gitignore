@@ -5,3 +5,10 @@ node_modules/
 !.env.example
 !.env.e2e
 .DS_Store
+.superpowers/
+node_modules
+build
+.react-router
+test-results
+playwright-report
+coverage

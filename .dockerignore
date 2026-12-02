@@ -1,0 +1,21 @@
+# .dockerignore filters what `COPY` can see (the "build context"). Smaller context = faster
+# builds, and secrets such as .env can never end up inside an image layer.
+.git
+node_modules
+.react-router
+build
+.env*
+.tmp
+.superpowers
+.claude
+tests
+evals
+docs
+ops
+test-results
+playwright-report
+coverage
+# Test files live next to the source; the runtime image does not need them.
+**/*.test.ts
+**/*.int.test.ts
+README.md
