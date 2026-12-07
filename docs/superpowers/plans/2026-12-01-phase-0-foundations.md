@@ -1047,7 +1047,7 @@ Railway's "Wait for CI" waits for this workflow (§7.6).
 **Files:**
 - Create: `docs/ops/runbook.md`. It records every dashboard setting below, plus a secrets inventory saying where each secret lives. It never contains secret values.
 
-Claude prepares the values and checks results; the **Owner** clicks through every dashboard and holds every credential. "`<host>`" means the app hostname the owner picks (§17).
+Claude prepares the values and checks results; the **Owner** clicks through every dashboard and holds every credential. "`<host>`" means the app hostname, `danance.curyapps.com`, and "`<domain>`" means `curyapps.com` (spec §7.6, chosen by the owner on 2026-12-07). The apex already serves a live site: nothing in these tasks may change it, except where a step says so.
 
 - [ ] **Step 1 (Owner): Google Cloud.**
   - Create an OAuth "Web application" client for production: JS origin `https://<host>`, redirect URI `https://<host>/api/auth/callback/google`.
@@ -1088,17 +1088,19 @@ Claude prepares the values and checks results; the **Owner** clicks through ever
 **Files:**
 - Modify: `docs/ops/runbook.md` (the Cloudflare section)
 
-- [ ] **Step 1 (Owner): SSL/TLS.**
-  - Set the mode to **Full**, not "Full (strict)": Railway requires this behind the proxy (§7.6).
-  - Turn on Always Use HTTPS.
+- [ ] **Step 1 (Owner): SSL/TLS.** The zone also serves the apex site, so the mode is scoped to `<host>`.
+  - Add a Configuration Rule for hostname equals `<host>` that sets SSL to **Full**, not "Full (strict)": Railway requires this behind the proxy (§7.6). Leave the zone-wide mode as it is.
+  - Turn on Always Use HTTPS (zone-wide). The apex already serves HTTPS, so this only moves its `http://` visitors to `https://`. Check that `curl -sI http://<domain>/` returns a 301.
   - Set the minimum TLS version to 1.2.
-  - Turn on HSTS with `max-age` of 6 months and include subdomains.
+- [ ] **Step 1b (Owner): HSTS, last.** Do this only after every Task 14 check passes on `<host>`.
+  - Turn on HSTS with a `max-age` of 6 months and include subdomains.
+  - This commits the apex and every future subdomain to HTTPS for 6 months. Confirm first that `https://<domain>/` loads cleanly.
 - [ ] **Step 2 (Owner): Cache rules.**
   - Hostname `<host>` and URI path starting with `/assets/` → eligible for cache, respecting the origin's TTL.
   - Every other path on `<host>` → bypass cache.
 - [ ] **Step 3 (Owner): Email.**
   - Add the DMARC TXT record `_dmarc` with `v=DMARC1; p=none; rua=mailto:soporte@<domain>`. After two weeks of passing reports, change it to `p=quarantine`.
-  - In Email Routing, forward `soporte@<domain>` to the owner's inbox.
+  - Email Routing is already active on the zone. Add one rule that forwards `soporte@<domain>` to the owner's inbox. Leave the existing MX and SPF records alone.
 - [ ] **Step 4 (Owner): Remove the `*.up.railway.app` domain** if Railway allows it. Then confirm that `https://<host>/healthz` still answers 200.
 - [ ] **Step 5: Verify with curl.**
   - `curl -sI https://<host>/ingresar` shows `server: cloudflare`, `cache-control: private, no-store`, `cf-cache-status: DYNAMIC` or `BYPASS`, a `strict-transport-security` header and a `content-security-policy` header containing `nonce-`.
