@@ -68,9 +68,16 @@ Public values (no secret): `GOOGLE_CLIENT_ID`, `TURNSTILE_SITE_KEY`, `BACKUP_AGE
 
 ## 5. Resend — _pending_ (Task 13, Step 2)
 
-## 6. Turnstile — _pending_ (Task 13, Step 3)
+## 6. Turnstile — widget created 2026-12-08 (Task 13, Step 3)
 
 - Widget hostname: `danance.curyapps.com`, Managed mode.
+- Site key (public): `0x4AAAAAAGmc74UuZjLix1Gs`. It goes in the Railway variable `TURNSTILE_SITE_KEY`.
+- Secret key: copy it from the Cloudflare dashboard (Turnstile → the widget → Settings) straight into the Railway variable `TURNSTILE_SECRET_KEY`, and into the password manager. Never into `.env`, chat or a file in the repo.
+- Local development and E2E keep Cloudflare's always-pass test keys from `.env.example` / `.env.e2e`. The real widget only accepts `danance.curyapps.com`, so it doesn't load on `localhost`. Production refuses to start with the test secret.
+- In production the server accepts a token only when Cloudflare reports it was solved on `danance.curyapps.com` (`src/infra/auth/captcha-options.ts`).
+- Check after the first deploy:
+  - Sign up on `https://danance.curyapps.com/registro`: the widget loads and the account is created.
+  - Replay the same token (copy the `x-captcha-response` header from the browser's network tab into a second `curl` POST): the second request gets `403`, because tokens are single-use.
 
 ## 7. Railway — _pending_ (Task 13, Step 4)
 
