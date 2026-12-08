@@ -9,6 +9,7 @@ import * as schema from "../db/schema/auth.ts";
 import { passwordResetEmail, verificationEmail } from "../email/templates/auth-emails.ts";
 import type { Logger } from "../logging/logger.ts";
 import { betterAuthLogger } from "./better-auth-logger.ts";
+import { captchaOptions } from "./captcha-options.ts";
 import { neutralizeUnverifiedCredentials } from "./neutralize-unverified-credentials.ts";
 import { safeAuthHandler } from "./safe-auth-handler.ts";
 
@@ -177,7 +178,7 @@ export function createAuth({ db, env, mailer, logger }: AuthDeps) {
       // Captcha: the browser solves a Cloudflare Turnstile challenge and sends the token in
       // the `x-captcha-response` header; the server confirms it with Cloudflare before
       // sign-up, sign-in or a reset request runs. Stops scripted credential stuffing.
-      captcha({ provider: "cloudflare-turnstile", secretKey: env.TURNSTILE_SECRET_KEY }),
+      captcha(captchaOptions(env)),
     ],
   });
 

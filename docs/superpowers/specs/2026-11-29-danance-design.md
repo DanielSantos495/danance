@@ -514,6 +514,13 @@ Railway is where danance **runs**. Cloudflare is the **front door**: how users r
 
 **The domain is the stable interface; Railway is the adapter behind it.** Google OAuth redirect URIs, the Resend sending domain, session cookies and the installed PWA are all bound to the domain. Moving off Railway later means changing one DNS record, invisible to users.
 
+**Domain (owner, 2026-12-07)**
+
+- The app hostname is **`danance.curyapps.com`**.
+- The zone `curyapps.com` already serves a live site on the apex, and its Email Routing is already active. The owner plans to turn the apex into a hub for several apps later.
+- Each app gets its own subdomain, never a path such as `curyapps.com/danance`. The browser isolates origins (scheme + host + port), not paths. A path would share an origin with every other page on the apex, so any script there could call danance with the user's session.
+- Every Cloudflare setting is scoped to `danance.curyapps.com`, unless it is also safe for the apex site and for future apps. Zone-wide settings are listed in the runbook.
+
 **DNS**
 
 - The app hostname is a proxied CNAME to the Railway service.
@@ -522,7 +529,7 @@ Railway is where danance **runs**. Cloudflare is the **front door**: how users r
 
 **Rules that matter**
 
-- **TLS mode "Full"**, never "Flexible" (redirect loops, and the Cloudflare → Railway hop unencrypted). Railway's docs say "Full (strict)" does not work behind the proxy, because Railway can't always issue a certificate for a proxied hostname. The hop stays encrypted; what "Full" skips is validating the origin certificate. HSTS on.
+- **TLS mode "Full" for the danance hostname**, set by a Configuration Rule so the zone's mode for the apex site stays untouched; never "Flexible" (redirect loops, and the Cloudflare → Railway hop unencrypted). Railway's docs say "Full (strict)" does not work behind the proxy, because Railway can't always issue a certificate for a proxied hostname. The hop stays encrypted; what "Full" skips is validating the origin certificate. HSTS on.
 - **Cache only hashed static assets** (`/assets/*`). HTML, loader data and API responses are never cached at the edge: they hold personal finances, and an edge cache could serve one user's page to another. As defense in depth, authenticated responses send `Cache-Control: private, no-store`, so a misconfigured cache rule can't leak data.
 - **Real client IP:** behind the proxy every request seems to come from Cloudflare. Better Auth's rate limiting reads `CF-Connecting-IP`; otherwise all users share one limit and an attacker can lock everyone out.
 - **Origin lock:** remove the public `*.up.railway.app` domain once the custom domain works, if Railway allows it. Before opening to other users, a Cloudflare Transform Rule adds a secret header that the app requires, so nobody can reach Railway directly and spoof `CF-Connecting-IP`.
@@ -842,4 +849,4 @@ These were not explicitly decided by the owner. Each is a reasoned default that 
 
 ## 17. Left to the builder
 
-Exact library versions; UI component design and copy; index design beyond the `user_id` rule; exact job times; the PWA plugin vs hand-rolled service worker; file-level naming inside each layer; the app hostname (apex or `app.` subdomain); the backup scheduling mechanism.
+Exact library versions; UI component design and copy; index design beyond the `user_id` rule; exact job times; the PWA plugin vs hand-rolled service worker; file-level naming inside each layer; the backup scheduling mechanism.
