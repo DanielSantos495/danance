@@ -12,3 +12,7 @@ build
 test-results
 playwright-report
 coverage
+
+# Prompt evals live in their own private repository, cloned into evals/.
+# Ignored here so no command can publish them by accident.
+evals/
