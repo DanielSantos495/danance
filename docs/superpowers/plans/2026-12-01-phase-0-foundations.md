@@ -1054,7 +1054,7 @@ Claude prepares the values and checks results; the **Owner** clicks through ever
   - Create a second client for development with `http://localhost:5173` and `http://localhost:5173/api/auth/callback/google`.
   - Set the consent screen to External, in testing mode, with the owner as a test user. Publishing happens in Phase 6.
 - [ ] **Step 2 (Owner): Resend.**
-  - Add the domain. Its records go to Cloudflare as DNS-only: the MX and SPF TXT on `send`, and the DKIM TXT on `resend._domainkey`.
+  - Add the domain `<host>` (`danance.curyapps.com`), not the apex: each app on the hub keeps its own sender reputation. Its records go to Cloudflare as DNS-only, exactly as Resend lists them. They all sit under `<host>` (MX and SPF TXT on `send.danance`, DKIM TXT on `resend._domainkey.danance`), so none collides with Email Routing on the apex.
   - Wait for "Verified".
   - Create an API key with "Sending access" restricted to that domain.
 - [ ] **Step 3 (Owner): Turnstile.** Create a widget for `<host>` in Managed mode, and note the site key and secret.
@@ -1071,7 +1071,7 @@ Claude prepares the values and checks results; the **Owner** clicks through ever
     - `APP_ENV=production` and `DATABASE_URL=${{Postgres.DATABASE_URL}}`
     - `BETTER_AUTH_URL=https://<host>`
     - `BETTER_AUTH_SECRET` and `DATA_ENCRYPTION_KEY`, each from `openssl rand -base64 32`. Save both in the password manager **before** the first deploy.
-    - The Google, Resend (`MAIL_TRANSPORT=resend`, `MAIL_FROM="danance <no-reply@<domain>>"`) and Turnstile keys
+    - The Google, Resend (`MAIL_TRANSPORT=resend`, `MAIL_FROM="danance <no-reply@<host>>"`) and Turnstile keys
     - `LOG_LEVEL=info`
   - **Custom domain `<host>`:** in Cloudflare, add the CNAME Railway shows (proxied) and its TXT record (DNS-only).
 - [ ] **Step 5: Verify.**
@@ -1092,7 +1092,7 @@ Claude prepares the values and checks results; the **Owner** clicks through ever
   - Add a Configuration Rule for hostname equals `<host>` that sets SSL to **Full**, not "Full (strict)": Railway requires this behind the proxy (§7.6). Leave the zone-wide mode as it is.
   - Turn on Always Use HTTPS (zone-wide). The apex already serves HTTPS, so this only moves its `http://` visitors to `https://`. Check that `curl -sI http://<domain>/` returns a 301.
   - Set the minimum TLS version to 1.2.
-- [ ] **Step 1b (Owner): HSTS, last.** Do this only after every Task 14 check passes on `<host>`.
+- [ ] **Step 1b (Owner): HSTS, last.** Deferred by the owner on 2026-12-14 until the first stable MVP; it does not block Phase 0. Do it only after every Task 14 check passes on `<host>`.
   - Turn on HSTS with a `max-age` of 6 months and include subdomains.
   - This commits the apex and every future subdomain to HTTPS for 6 months. Confirm first that `https://<domain>/` loads cleanly.
 - [ ] **Step 2 (Owner): Cache rules.**
