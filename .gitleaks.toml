@@ -1,0 +1,18 @@
+# gitleaks configuration: the default rule set, plus the few values that are public on purpose.
+# Every entry below is a throwaway test value; a real secret must never be added here.
+title = "danance"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Published test values: production refuses to start with any of them (src/infra/config/env.ts)"
+regexes = [
+  # Cloudflare's documented always-pass Turnstile test keys.
+  '''1x0+AA''',
+  # The E2E-only auth secret and the example placeholder.
+  '''e2e-only-secret-not-used-anywhere-else-0+''',
+  '''replace-with-openssl-rand-base64-32''',
+  # The E2E-only data encryption key (32 bytes of 0xE2, base64).
+  '''4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uI=''',
+]
