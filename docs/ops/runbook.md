@@ -117,6 +117,11 @@ Save `BETTER_AUTH_SECRET` and `DATA_ENCRYPTION_KEY` in the password manager **be
 - Sign-out works, and a Profit token saved on `/ajustes` shows its last 4 characters.
 - Google sign-in: waits for section 4.
 
+### Postgres
+
+- Version 17.12.
+- Railway's native Backups and point-in-time recovery: not available on the Hobby plan the project uses (Pro only, checked 2026-12-14). Cron jobs, which the `backup` service needs, are included in Hobby. The R2 backups in section 9 are the only backups.
+
 ### Deploy settings (web service only)
 
 - Public domains: only `danance.curyapps.com` (Cloudflare proxied, target port 8080). There is no `*.up.railway.app` domain (checked 2026-12-14): do not press "Generate Domain", it would open a door that skips Cloudflare.
