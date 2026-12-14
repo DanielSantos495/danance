@@ -1147,6 +1147,8 @@ Claude prepares the values and checks results; the **Owner** clicks through ever
 
 - [ ] **Step 1: Write the image and the scripts.**
 - [ ] **Step 2: Verify locally.** `docker compose --profile ops run --rm backup /ops/test-local.sh` ends with `restore drill OK` and exit code 0.
+> **Deferred (owner, 2026-12-14):** Steps 3–6 wait until the MVP is ready for real users, together with edge HSTS (Task 14, Step 1b) and Google sign-in (Task 13, Step 1). Steps 1–2 are done: the image and scripts are on `main` and the local drill passes. They must be done before the first real user signs up.
+
 - [ ] **Step 3 (Owner): Set up Cloudflare R2.**
   - Create the bucket `danance-backups`.
   - Add a lifecycle rule that deletes objects after 30 days.
@@ -1175,4 +1177,4 @@ Claude prepares the values and checks results; the **Owner** clicks through ever
 - `/ajustes` saves the §5.1 settings and stores the Profit and AI keys write-only and encrypted.
 - CI is green on `main`. Railway deploys only after CI passes and runs migrations before each release.
 - The Task 14 curl checks pass.
-- A daily encrypted backup lands in R2, and one restore drill has passed.
+- A daily encrypted backup lands in R2, and one restore drill has passed. _Deferred to the MVP launch, with edge HSTS and Google sign-in; see Task 15._

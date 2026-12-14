@@ -7,6 +7,14 @@ Railway's config-as-code files are deprecated, so this file is the source of tru
 
 Status: started 2026-12-07. Sections marked _pending_ get filled in while doing Tasks 13–15 of `docs/superpowers/plans/2026-12-01-phase-0-foundations.md`.
 
+## Before the first real user (MVP launch checklist)
+
+Deferred by the owner on 2026-12-14. All three must be done before real users sign up:
+
+- [ ] **Backups to R2** (section 9, plan Task 15 Steps 3–6). Without them production has no backups.
+- [ ] **HSTS at the edge** (section 8, plan Task 14 Step 1b).
+- [ ] **Google sign-in** (section 4, plan Task 13 Step 1).
+
 ## 1. Names
 
 | Thing | Value |
@@ -166,7 +174,9 @@ Asset file names carry a content hash, so a deploy publishes new names and the l
 - `http://` answers 301 to `https://`.
 - Six sign-in POSTs in a row with a fake account: five `400` and the sixth `429`, so `CF-Connecting-IP` reaches the rate limiter.
 
-## 9. Backups and restore — scripts ready, cloud setup _pending_ (Task 15)
+## 9. Backups and restore — scripts ready; cloud setup deferred to the MVP launch (Task 15)
+
+**Deferred by the owner on 2026-12-14.** Until the R2 setup below is done, production has **no backups at all** (Railway's native backups need Pro). Acceptable only while the database holds test data. Do it before the first real user signs up.
 
 Code: `ops/backup/` (image, `backup.sh`, `restore-drill.sh`, `test-local.sh`, shared `common.sh`).
 
