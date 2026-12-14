@@ -1156,7 +1156,7 @@ Claude prepares the values and checks results; the **Owner** clicks through ever
   - Store the **private key** in the password manager, next to `DATA_ENCRYPTION_KEY` and never inside R2.
   - The **public key** becomes `BACKUP_AGE_RECIPIENT`.
 - [ ] **Step 5 (Owner): Create the Railway cron service `backup`** from the same repo:
-  - Dockerfile path `ops/backup/Dockerfile`
+  - Root Directory `/ops/backup` (the root `.dockerignore` hides `ops/`), Dockerfile builder
   - Cron schedule `0 8 * * *` (08:00 UTC = 03:00 Bogotá)
   - Restart policy: never
   - Watch paths: `ops/backup/**`

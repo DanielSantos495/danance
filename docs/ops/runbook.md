@@ -161,4 +161,68 @@ Asset file names carry a content hash, so a deploy publishes new names and the l
 - `http://` answers 301 to `https://`.
 - Six sign-in POSTs in a row with a fake account: five `400` and the sixth `429`, so `CF-Connecting-IP` reaches the rate limiter.
 
-## 9. Backups and restore — _pending_ (Task 15)
+## 9. Backups and restore — scripts ready, cloud setup _pending_ (Task 15)
+
+Code: `ops/backup/` (image, `backup.sh`, `restore-drill.sh`, `test-local.sh`, shared `common.sh`).
+
+### How it works
+
+- Every day `backup.sh` opens one read-only transaction, counts the rows of every `public` table, and runs `pg_dump` through the same snapshot, so the counts and the dump describe the same moment.
+- Both files are encrypted with `age` to the **public** key `BACKUP_AGE_RECIPIENT`. Railway can write backups but never read them.
+- Uploads to `r2:danance-backups/danance/YYYY/MM/`:
+  - `danance-<ts>.dump.age`
+  - `danance-<ts>.manifest.json.age` (uploaded last: a manifest means its dump is complete)
+- A lifecycle rule deletes objects after 30 days.
+
+### R2 — _pending_ (Step 3)
+
+- Bucket `danance-backups`, lifecycle rule: delete objects after 30 days.
+- API token: Object Read & Write, scoped to `danance-backups` only.
+
+### Encryption key — _pending_ (Step 4)
+
+- `docker compose --profile ops run --rm backup age-keygen` prints a key pair.
+- **Private key** (`AGE-SECRET-KEY-1…`): password manager only, next to `DATA_ENCRYPTION_KEY`. Never in R2, Railway, chat or the repo. Without it no backup can be restored.
+- **Public key** (`age1…`): Railway variable `BACKUP_AGE_RECIPIENT`.
+
+### Railway cron service `backup` — _pending_ (Step 5)
+
+| Setting | Value |
+|---|---|
+| Source | Same GitHub repo |
+| Root Directory | `/ops/backup` (the repo's root `.dockerignore` hides `ops/`, so the build context must be this folder) |
+| Builder | Dockerfile (`Dockerfile` inside the root directory) |
+| Cron schedule | `0 8 * * *` (08:00 UTC = 03:00 Bogotá) |
+| Restart policy | Never |
+| Watch paths | `/ops/backup/**` |
+| Public networking | None. It only makes outbound connections. |
+
+Variables:
+
+| Variable | Value |
+|---|---|
+| `DATABASE_URL` | `${{Postgres-17.DATABASE_URL}}` (the reference uses the service's name in Railway: here `postgres-17`; check it in the variable picker) |
+| `BACKUP_AGE_RECIPIENT` | the `age1…` public key |
+| `R2_BUCKET` | `danance-backups` |
+| `R2_ACCOUNT_ID` | Cloudflare account id |
+| `R2_ACCESS_KEY_ID` | from the R2 token |
+| `R2_SECRET_ACCESS_KEY` | 🔒 from the R2 token |
+
+### Restore drill (run locally, never on Railway)
+
+1. Save the private key to a temporary file, for example `.tmp/age-key.txt` (`.tmp/` is git-ignored). Delete it afterwards.
+2. Find the newest object path, without extension, for example `danance/2026/12/danance-20261215T080001Z`.
+3. Run, filling the R2 values in your shell (never in a file in the repo):
+   ```bash
+   docker compose --profile ops run --rm \
+     -v "$PWD/.tmp/age-key.txt:/key.txt:ro" -e AGE_IDENTITY_FILE=/key.txt \
+     -e R2_BUCKET -e R2_ACCOUNT_ID -e R2_ACCESS_KEY_ID -e R2_SECRET_ACCESS_KEY \
+     backup /ops/restore-drill.sh danance/2026/12/danance-<ts>
+   ```
+4. Expected: `restore drill OK: <n> tables match`.
+
+`restore-drill.sh` refuses any target database whose name does not contain `restore`, because it wipes the target first. A real disaster restore into a new Railway database follows the same script with a database named, for example, `danance_restore`, then points `DATABASE_URL` at it.
+
+### Local test
+
+`docker compose --profile ops run --rm backup /ops/test-local.sh` makes a throwaway key, backs up the dev database to `.tmp/backups`, restores it into `danance_restore` and compares the counts. Passed on 2026-12-14 (7 tables).
