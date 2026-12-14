@@ -13,7 +13,7 @@ Status: started 2026-12-07. Sections marked _pending_ get filled in while doing 
 |---|---|
 | App URL | `https://danance.curyapps.com` |
 | Cloudflare zone | `curyapps.com` |
-| Sending address | `no-reply@curyapps.com`, through Resend from the `send` subdomain |
+| Sending address | `no-reply@danance.curyapps.com`, through Resend. The Resend domain is `danance.curyapps.com`, so each app keeps its own sender reputation. |
 | Support address | `soporte@curyapps.com`, forwarded by Cloudflare Email Routing |
 | Railway project | `danance`, production environment |
 | R2 bucket | `danance-backups` |
@@ -42,7 +42,7 @@ Settings that danance changes and that apply to the whole zone:
 |---|---|---|
 | Always Use HTTPS | The apex redirects `http://` to `https://` | Task 14, Step 1 |
 | Minimum TLS 1.2 | Very old clients can't connect | Task 14, Step 1 |
-| HSTS, 6 months, include subdomains | The apex and **every** future subdomain must serve HTTPS for 6 months | Task 14, Step 1b, last |
+| HSTS, 6 months, include subdomains | The apex and **every** future subdomain must serve HTTPS for 6 months | Deferred until the first stable MVP |
 | DMARC `p=none` | Reports only; nothing is blocked | Task 14, Step 3 |
 
 Everything else (the SSL mode, cache rules, the danance DNS record) is scoped to `danance.curyapps.com`.
@@ -54,19 +54,25 @@ Everything else (the SSL mode, cache rules, the danance DNS record) is scoped to
 | `BETTER_AUTH_SECRET` | Password manager + Railway variable | Web service |
 | `DATA_ENCRYPTION_KEY` | Password manager + Railway variable. **If lost, the stored third-party tokens can't be decrypted.** | Web service |
 | `GOOGLE_CLIENT_SECRET` | Google Cloud + Railway variable | Web service |
-| `RESEND_API_KEY` (sending only, curyapps.com) | Resend + Railway variable | Web service |
+| `RESEND_API_KEY` (sending only, danance.curyapps.com) | Resend + Railway variable | Web service |
 | `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile + Railway variable | Web service |
 | Backup `age` private key | Password manager only. Never in R2 or Railway. | The owner, to restore |
 | `R2_SECRET_ACCESS_KEY` (bucket-scoped) | Cloudflare + Railway variable on `backup` | Backup cron |
 
 Public values (no secret): `GOOGLE_CLIENT_ID`, `TURNSTILE_SITE_KEY`, `BACKUP_AGE_RECIPIENT`.
 
-## 4. Google Cloud — _pending_ (Task 13, Step 1)
+## 4. Google Cloud — _deferred_ (Task 13, Step 1)
+
+Deferred by the owner on 2026-12-14. Until then `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` stay empty in Railway, which hides the Google button. The Task 13 Step 5 Google sign-in check waits for this.
 
 - Production OAuth client: origin `https://danance.curyapps.com`, redirect `https://danance.curyapps.com/api/auth/callback/google`.
 - Development client: origin `http://localhost:5173`, redirect `http://localhost:5173/api/auth/callback/google`.
 
-## 5. Resend — _pending_ (Task 13, Step 2)
+## 5. Resend — verified 2026-12-14 (Task 13, Step 2)
+
+- Domain: `danance.curyapps.com`. Every record Resend shows lives under it, so none collides with Email Routing on the apex.
+- Records go to Cloudflare as **DNS only** (gray cloud), never proxied.
+- `MAIL_FROM="danance <no-reply@danance.curyapps.com>"`.
 
 ## 6. Turnstile — widget created 2026-12-08 (Task 13, Step 3)
 
@@ -79,8 +85,144 @@ Public values (no secret): `GOOGLE_CLIENT_ID`, `TURNSTILE_SITE_KEY`, `BACKUP_AGE
   - Sign up on `https://danance.curyapps.com/registro`: the widget loads and the account is created.
   - Replay the same token (copy the `x-captcha-response` header from the browser's network tab into a second `curl` POST): the second request gets `403`, because tokens are single-use.
 
-## 7. Railway — _pending_ (Task 13, Step 4)
+## 7. Railway — live since 2026-12-14 (Task 13, Step 4)
 
-## 8. Cloudflare — _pending_ (Task 14)
+### Web service variables
 
-## 9. Backups and restore — _pending_ (Task 15)
+🔒 = secret: it lives only in Railway and the password manager, never in chat, `.env` or the repo.
+
+| Variable | Value | Notes |
+|---|---|---|
+| `APP_ENV` | `production` | Turns on the production checks in `src/infra/config/env.ts` |
+| `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` | Railway reference, written literally; Railway fills in the real URL |
+| `BETTER_AUTH_URL` | `https://danance.curyapps.com` | Must be https and the exact origin, or the same-origin check answers 403 |
+| `BETTER_AUTH_SECRET` | 🔒 `openssl rand -base64 32` | Signs session cookies |
+| `DATA_ENCRYPTION_KEY` | 🔒 `openssl rand -base64 32` (a different value) | Encrypts users' third-party tokens. Losing it makes them unrecoverable |
+| `MAIL_TRANSPORT` | `resend` | |
+| `MAIL_FROM` | `danance <no-reply@danance.curyapps.com>` | |
+| `RESEND_API_KEY` | 🔒 from Resend | Sending access, this domain only |
+| `TURNSTILE_SITE_KEY` | `0x4AAAAAAGmc74UuZjLix1Gs` | Public |
+| `TURNSTILE_SECRET_KEY` | 🔒 from Cloudflare Turnstile | |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | 🔒 secret part from Google Cloud | Optional: empty hides the Google button |
+| `LOG_LEVEL` | `info` | |
+
+Do not set `PORT` (Railway assigns it), `OUTBOX_DIR` (development only) or `NODE_ENV` (set by the image).
+
+Save `BETTER_AUTH_SECRET` and `DATA_ENCRYPTION_KEY` in the password manager **before** the first deploy.
+
+### Production check (Task 13, Step 5) — passed 2026-12-14
+
+- `/healthz` answers `{"status":"ok","checks":{"database":true}}`.
+- Sign-up with a real address: the verification email reached the inbox, with `SPF: PASS` and `DKIM: PASS` in Gmail.
+- Sign-out works, and a Profit token saved on `/ajustes` shows its last 4 characters.
+- Google sign-in: waits for section 4.
+
+### Deploy settings (web service only)
+
+- Public domains: only `danance.curyapps.com` (Cloudflare proxied, target port 8080). There is no `*.up.railway.app` domain (checked 2026-12-14): do not press "Generate Domain", it would open a door that skips Cloudflare.
+
+- Pre-deploy command: `node scripts/migrate.ts`. It goes on the **web** service, never on Postgres: the Postgres image has no Node, so the command fails there with `failed to exec pid1`. Without it the tables never exist and every auth request answers 500 (`relation "user" does not exist`), while `/healthz` still says `database: true`.
+- Proxy: Railway terminates TLS and forwards plain http to the container. `server.ts` trusts exactly one proxy hop (`src/infra/http/proxy-trust.ts`), so Express reads `X-Forwarded-Proto` and React Router sees `https://`. Without it, every form action (`/ajustes`, sign-out) answers 400 "Bad Request" from React Router's CSRF origin check. Revisit the hop count if another proxy is ever placed between Railway and the app.
+
+## 8. Cloudflare — done; HSTS deferred to the MVP (Task 14)
+
+### SSL/TLS
+
+- Edge certificate: Cloudflare Universal SSL covers `curyapps.com` and `*.curyapps.com`, so `danance.curyapps.com` needs no extra certificate. A deeper name such as `api.danance.curyapps.com` would.
+- Zone SSL mode: **Full** (checked 2026-12-10). Leave it alone: it is shared with the apex site.
+- Configuration Rule `danance – SSL Full`, created 2026-12-10:
+  - Expression: `(http.host eq "danance.curyapps.com")`
+  - Setting: SSL → **Full**
+  - Why: it pins danance to Full even if the zone mode later changes. "Full (strict)" breaks Railway behind the proxy (526), and "Flexible" loops redirects.
+- Always Use HTTPS: **on** (zone-wide), 2026-12-14. `http://curyapps.com/` and `http://danance.curyapps.com/` answer 301 to `https://`.
+- Minimum TLS version: **1.2** (zone-wide), 2026-12-14. TLS 1.0 and 1.1 are refused; 1.2 and 1.3 work.
+- HSTS at the edge: **deferred** by the owner on 2026-12-14 until the first stable MVP. Turn it on then (plan Task 14, Step 1b): 6 months, include subdomains, Preload and No-Sniff off. The app already sends `max-age=31536000; includeSubDomains` for `danance.curyapps.com` only; the apex has none yet.
+
+### Cache rules — created 2026-12-14
+
+Order matters: the assets rule comes first.
+
+| Rule | Expression | Setting |
+|---|---|---|
+| `danance – assets` | `(http.host eq "danance.curyapps.com" and starts_with(http.request.uri.path, "/assets/"))` | Eligible for cache; Edge TTL and Browser TTL follow the origin (`public, max-age=31536000, immutable`) |
+| `danance – bypass` | `(http.host eq "danance.curyapps.com" and not starts_with(http.request.uri.path, "/assets/"))` | Bypass cache |
+
+Asset file names carry a content hash, so a deploy publishes new names and the long cache never serves stale code.
+
+### Email (DMARC, `soporte@`) — 2026-12-14
+
+- `_dmarc` TXT: `v=DMARC1; p=none; rua=mailto:soporte@curyapps.com`. It also covers `danance.curyapps.com`. **Around 2026-12-28**, after two weeks of passing reports, change it to `p=quarantine`.
+- Email Routing rule: `soporte@curyapps.com` → the owner's inbox. The apex MX (`route1/2/3.mx.cloudflare.net`) and SPF were left untouched.
+
+### Edge check (Task 14, Step 5) — passed 2026-12-14
+
+- `/ingresar`: `server: cloudflare`, `cache-control: private, no-store`, `cf-cache-status: DYNAMIC`, `strict-transport-security`, and a `content-security-policy` with `nonce-` (on GET; React Router answers HEAD without rendering the page, so the CSP only shows on GET).
+- `/assets/*.js`: `cf-cache-status: HIT` with `cache-control: public, max-age=31536000, immutable`.
+- `http://` answers 301 to `https://`.
+- Six sign-in POSTs in a row with a fake account: five `400` and the sixth `429`, so `CF-Connecting-IP` reaches the rate limiter.
+
+## 9. Backups and restore — scripts ready, cloud setup _pending_ (Task 15)
+
+Code: `ops/backup/` (image, `backup.sh`, `restore-drill.sh`, `test-local.sh`, shared `common.sh`).
+
+### How it works
+
+- Every day `backup.sh` opens one read-only transaction, counts the rows of every `public` table, and runs `pg_dump` through the same snapshot, so the counts and the dump describe the same moment.
+- Both files are encrypted with `age` to the **public** key `BACKUP_AGE_RECIPIENT`. Railway can write backups but never read them.
+- Uploads to `r2:danance-backups/danance/YYYY/MM/`:
+  - `danance-<ts>.dump.age`
+  - `danance-<ts>.manifest.json.age` (uploaded last: a manifest means its dump is complete)
+- A lifecycle rule deletes objects after 30 days.
+
+### R2 — _pending_ (Step 3)
+
+- Bucket `danance-backups`, lifecycle rule: delete objects after 30 days.
+- API token: Object Read & Write, scoped to `danance-backups` only.
+
+### Encryption key — _pending_ (Step 4)
+
+- `docker compose --profile ops run --rm backup age-keygen` prints a key pair.
+- **Private key** (`AGE-SECRET-KEY-1…`): password manager only, next to `DATA_ENCRYPTION_KEY`. Never in R2, Railway, chat or the repo. Without it no backup can be restored.
+- **Public key** (`age1…`): Railway variable `BACKUP_AGE_RECIPIENT`.
+
+### Railway cron service `backup` — _pending_ (Step 5)
+
+| Setting | Value |
+|---|---|
+| Source | Same GitHub repo |
+| Root Directory | `/ops/backup` (the repo's root `.dockerignore` hides `ops/`, so the build context must be this folder) |
+| Builder | Dockerfile (`Dockerfile` inside the root directory) |
+| Cron schedule | `0 8 * * *` (08:00 UTC = 03:00 Bogotá) |
+| Restart policy | Never |
+| Watch paths | `/ops/backup/**` |
+| Public networking | None. It only makes outbound connections. |
+
+Variables:
+
+| Variable | Value |
+|---|---|
+| `DATABASE_URL` | `${{Postgres-17.DATABASE_URL}}` (the reference uses the service's name in Railway: here `postgres-17`; check it in the variable picker) |
+| `BACKUP_AGE_RECIPIENT` | the `age1…` public key |
+| `R2_BUCKET` | `danance-backups` |
+| `R2_ACCOUNT_ID` | Cloudflare account id |
+| `R2_ACCESS_KEY_ID` | from the R2 token |
+| `R2_SECRET_ACCESS_KEY` | 🔒 from the R2 token |
+
+### Restore drill (run locally, never on Railway)
+
+1. Save the private key to a temporary file, for example `.tmp/age-key.txt` (`.tmp/` is git-ignored). Delete it afterwards.
+2. Find the newest object path, without extension, for example `danance/2026/12/danance-20261215T080001Z`.
+3. Run, filling the R2 values in your shell (never in a file in the repo):
+   ```bash
+   docker compose --profile ops run --rm \
+     -v "$PWD/.tmp/age-key.txt:/key.txt:ro" -e AGE_IDENTITY_FILE=/key.txt \
+     -e R2_BUCKET -e R2_ACCOUNT_ID -e R2_ACCESS_KEY_ID -e R2_SECRET_ACCESS_KEY \
+     backup /ops/restore-drill.sh danance/2026/12/danance-<ts>
+   ```
+4. Expected: `restore drill OK: <n> tables match`.
+
+`restore-drill.sh` refuses any target database whose name does not contain `restore`, because it wipes the target first. A real disaster restore into a new Railway database follows the same script with a database named, for example, `danance_restore`, then points `DATABASE_URL` at it.
+
+### Local test
+
+`docker compose --profile ops run --rm backup /ops/test-local.sh` makes a throwaway key, backs up the dev database to `.tmp/backups`, restores it into `danance_restore` and compares the counts. Passed on 2026-12-14 (7 tables).

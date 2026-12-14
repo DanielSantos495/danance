@@ -21,5 +21,21 @@ services:
       timeout: 3s
       retries: 10
 
+  # Backup tooling, off by default. A profile keeps it out of `docker compose up`; run it with
+  # `docker compose --profile ops run --rm backup /ops/test-local.sh`.
+  backup:
+    profiles: ["ops"]
+    build: ./ops/backup
+    environment:
+      # Service name as host: containers on one compose network reach each other by name.
+      DATABASE_URL: postgres://danance:danance@postgres:5432/danance
+      RESTORE_DATABASE_URL: postgres://danance:danance@postgres:5432/danance_restore
+    volumes:
+      # Local stand-in for the R2 bucket, so backups can be inspected on the host.
+      - ./.tmp/backups:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   postgres_data:
