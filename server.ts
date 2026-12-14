@@ -7,6 +7,7 @@ import express, { type ErrorRequestHandler, type RequestHandler } from "express"
 import type { ServerBuild } from "react-router";
 import { applySecurityHeaders } from "./app/lib/security-headers.ts";
 import { getEnv } from "./src/infra/config/env.ts";
+import { trustPlatformProxy } from "./src/infra/http/proxy-trust.ts";
 import { requestLogger } from "./src/infra/http/request-logger.ts";
 import { createLogger } from "./src/infra/logging/logger.ts";
 
@@ -38,6 +39,8 @@ const securityHeaders: RequestHandler = (_req, res, next) => {
 };
 
 app.disable("x-powered-by");
+// Before any handler reads req.protocol: React Router builds request.url from it.
+trustPlatformProxy(app);
 app.use(requestLogger(logger));
 
 // Hashed build files never change under the same name, so browsers may keep them forever.
