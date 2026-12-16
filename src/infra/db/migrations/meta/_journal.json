@@ -15,6 +15,13 @@
       "when": 1796147517106,
       "tag": "0001_mushy_imperial_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797451610801,
+      "tag": "0002_hard_invaders",
+      "breakpoints": true
     }
   ]
 }

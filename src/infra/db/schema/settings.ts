@@ -8,11 +8,11 @@ import {
   primaryKey,
   smallint,
   text,
-  timestamp,
 } from "drizzle-orm/pg-core";
 import { SECRET_PROVIDERS } from "../../../domain/secrets/secret-provider.ts";
 import { AI_MODELS, BASE_CURRENCIES, THEMES } from "../../../domain/settings/settings.ts";
 import { user } from "./auth.ts";
+import { inList, instant } from "./columns.ts";
 
 // bytea = raw bytes. node-postgres returns a Buffer; the app uses Uint8Array, so convert here.
 const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
@@ -20,11 +20,6 @@ const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
   toDriver: (value) => Buffer.from(value),
   fromDriver: (value) => new Uint8Array(value),
 });
-
-const instant = (name: string) => timestamp(name, { withTimezone: true });
-
-// Builds "'a', 'b'" for a CHECK ... IN (...) clause. Values come from our own constants.
-const inList = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`).join(", "));
 
 // CHECK constraints instead of Postgres enums: changing an enum needs ALTER TYPE, while
 // a CHECK is dropped and re-added in one plain migration.
