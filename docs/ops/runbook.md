@@ -7,6 +7,16 @@ Railway's config-as-code files are deprecated, so this file is the source of tru
 
 Status: started 2026-12-07. Sections marked _pending_ get filled in while doing Tasks 13–15 of `docs/superpowers/plans/2026-12-01-phase-0-foundations.md`.
 
+## Before the first real user (MVP launch checklist)
+
+Deferred by the owner on 2026-12-14. All must be done before real users sign up:
+
+- [x] **Backups to R2** (section 9, plan Task 15). Live and drilled on 2026-12-16.
+- [ ] **Rotate the backup keys** (section 9, "Key rotation"): the R2 token and the age key pair were exposed in a working file on 2026-12-16.
+- [ ] **Confirm the first scheduled backup** (08:00 UTC) appears in R2; the 2026-12-16 objects came from manual runs.
+- [ ] **HSTS at the edge** (section 8, plan Task 14 Step 1b).
+- [ ] **Google sign-in** (section 4, plan Task 13 Step 1).
+
 ## 1. Names
 
 | Thing | Value |
@@ -117,6 +127,11 @@ Save `BETTER_AUTH_SECRET` and `DATA_ENCRYPTION_KEY` in the password manager **be
 - Sign-out works, and a Profit token saved on `/ajustes` shows its last 4 characters.
 - Google sign-in: waits for section 4.
 
+### Postgres
+
+- Version 17.12.
+- Railway's native Backups and point-in-time recovery: not available on the Hobby plan the project uses (Pro only, checked 2026-12-14). Cron jobs, which the `backup` service needs, are included in Hobby. The R2 backups in section 9 are the only backups.
+
 ### Deploy settings (web service only)
 
 - Public domains: only `danance.curyapps.com` (Cloudflare proxied, target port 8080). There is no `*.up.railway.app` domain (checked 2026-12-14): do not press "Generate Domain", it would open a door that skips Cloudflare.
@@ -161,7 +176,9 @@ Asset file names carry a content hash, so a deploy publishes new names and the l
 - `http://` answers 301 to `https://`.
 - Six sign-in POSTs in a row with a fake account: five `400` and the sixth `429`, so `CF-Connecting-IP` reaches the rate limiter.
 
-## 9. Backups and restore — scripts ready, cloud setup _pending_ (Task 15)
+## 9. Backups and restore — live since 2026-12-16 (Task 15)
+
+These R2 backups are the only backups: Railway's native backups need Pro.
 
 Code: `ops/backup/` (image, `backup.sh`, `restore-drill.sh`, `test-local.sh`, shared `common.sh`).
 
@@ -174,18 +191,19 @@ Code: `ops/backup/` (image, `backup.sh`, `restore-drill.sh`, `test-local.sh`, sh
   - `danance-<ts>.manifest.json.age` (uploaded last: a manifest means its dump is complete)
 - A lifecycle rule deletes objects after 30 days.
 
-### R2 — _pending_ (Step 3)
+### R2 — done 2026-12-16 (Step 3)
 
 - Bucket `danance-backups`, lifecycle rule: delete objects after 30 days.
 - API token: Object Read & Write, scoped to `danance-backups` only.
 
-### Encryption key — _pending_ (Step 4)
+### Encryption key — done 2026-12-16 (Step 4)
 
-- `docker compose --profile ops run --rm backup age-keygen` prints a key pair.
-- **Private key** (`AGE-SECRET-KEY-1…`): password manager only, next to `DATA_ENCRYPTION_KEY`. Never in R2, Railway, chat or the repo. Without it no backup can be restored.
-- **Public key** (`age1…`): Railway variable `BACKUP_AGE_RECIPIENT`.
+- `docker compose --profile ops run --rm --no-deps backup age-keygen -pq` prints a post-quantum key pair (age ≥ 1.3; the image ships 1.4).
+- **Private key** (`AGE-SECRET-KEY-PQ-…`): password manager only, next to `DATA_ENCRYPTION_KEY`. Never in R2, Railway, chat or the repo. Without it no backup can be restored.
+- **Public key** (`age1pq1…`, about 2 KB): Railway variable `BACKUP_AGE_RECIPIENT`.
+- Never write either key, or the R2 secret, into a tracked file such as `.env.example`: it holds placeholders only.
 
-### Railway cron service `backup` — _pending_ (Step 5)
+### Railway cron service `backup` — done 2026-12-16 (Step 5)
 
 | Setting | Value |
 |---|---|
@@ -211,7 +229,12 @@ Variables:
 ### Restore drill (run locally, never on Railway)
 
 1. Save the private key to a temporary file, for example `.tmp/age-key.txt` (`.tmp/` is git-ignored). Delete it afterwards.
-2. Find the newest object path, without extension, for example `danance/2026/12/danance-20261215T080001Z`.
+2. List the objects and take the newest path, without extension, for example `danance/2026/12/danance-20261215T080001Z`:
+   ```bash
+   docker compose --profile ops run --rm --no-deps \
+     -e R2_BUCKET -e R2_ACCOUNT_ID -e R2_ACCESS_KEY_ID -e R2_SECRET_ACCESS_KEY \
+     backup bash -c '. /ops/common.sh && configure_remote && rclone lsl "$BACKUP_REMOTE/danance"'
+   ```
 3. Run, filling the R2 values in your shell (never in a file in the repo):
    ```bash
    docker compose --profile ops run --rm \
@@ -220,6 +243,21 @@ Variables:
      backup /ops/restore-drill.sh danance/2026/12/danance-<ts>
    ```
 4. Expected: `restore drill OK: <n> tables match`.
+5. Clean up: delete the key file, `unset` the R2 variables, and empty `danance_restore` (it now holds production data):
+   `docker compose exec postgres psql -U danance -d danance_restore -c 'DROP SCHEMA IF EXISTS drizzle CASCADE; DROP SCHEMA public CASCADE; CREATE SCHEMA public;'`
+
+Drill log:
+
+| Date | Backup | Result |
+|---|---|---|
+| 2026-12-16 | `danance/2026/12/danance-20261216T155507Z` (17 KB) | OK, 6 tables match. `danance_restore` emptied afterwards. |
+
+### Key rotation
+
+1. R2: roll the API token in Cloudflare, then update `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` on the Railway `backup` service.
+2. age: generate a new pair (above), store the private key in the password manager, set the new public key as `BACKUP_AGE_RECIPIENT`.
+3. Backups made before the rotation open only with the old private key. Keep it until they expire (30 days), or delete them.
+4. Trigger a run and repeat the restore drill with the new key.
 
 `restore-drill.sh` refuses any target database whose name does not contain `restore`, because it wipes the target first. A real disaster restore into a new Railway database follows the same script with a database named, for example, `danance_restore`, then points `DATABASE_URL` at it.
 
