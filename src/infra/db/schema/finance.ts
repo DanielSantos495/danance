@@ -14,6 +14,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { BUDGET_KINDS, BUDGET_ROLES, BUDGET_STATUSES } from "../../../domain/finance/budgets.ts";
+import { FIXED_INCOME_PERIOD_STATUSES } from "../../../domain/finance/fixed-income.ts";
 import { DISTRIBUTION_MODES, INCOME_SOURCES } from "../../../domain/finance/income.ts";
 import { ENTRY_SIGN, LEDGER_ENTRY_TYPES } from "../../../domain/finance/ledger.ts";
 import { SAVINGS_GOAL_STATUSES } from "../../../domain/finance/savings.ts";
@@ -167,8 +168,6 @@ export const ledgerEntry = pgTable(
     ),
   ],
 );
-
-export const FIXED_INCOME_PERIOD_STATUSES = ["registered", "skipped"] as const;
 
 export const fixedIncomePeriod = pgTable(
   "fixed_income_period",

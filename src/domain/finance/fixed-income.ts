@@ -4,6 +4,15 @@ import { addDays, fixedIncomeDate, type IsoDate, type Period, periodOf } from ".
 /** The user's fixed income settings, or null when none is configured. */
 export type FixedIncomeConfig = { amount: Decimal; day: number; auto: boolean } | null;
 
+/** What happened to a month's fixed income; one row per user and month, never two. */
+export const FIXED_INCOME_PERIOD_STATUSES = ["registered", "skipped"] as const;
+export type FixedIncomePeriodStatus = (typeof FIXED_INCOME_PERIOD_STATUSES)[number];
+export type FixedIncomePeriodRow = {
+  period: Period;
+  status: FixedIncomePeriodStatus;
+  incomeId: string | null;
+};
+
 /** How many days after the due day the hourly job keeps trying before falling back to a card. */
 export const AUTO_CATCH_UP_DAYS = 2;
 /** Local hour from which the due day's income is registered automatically. */
