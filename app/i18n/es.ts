@@ -155,6 +155,7 @@ export const es = {
       invalid: "Este valor no es válido.",
       requires_fixed_income:
         "Para registrar el ingreso automáticamente, define primero el monto y el día.",
+      locked: "Ya tienes movimientos registrados, así que la moneda base no se puede cambiar.",
     },
     currencies: { COP: "Peso colombiano (COP)", USD: "Dólar estadounidense (USD)" },
     models: {

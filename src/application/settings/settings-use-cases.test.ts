@@ -14,14 +14,19 @@ import {
 // Fakes: working in-memory repositories; the vault is the real AES adapter with a test key.
 const vault = createTestVault();
 
+// Stand-in for the ledger: only `hasAny` matters to settings (does the user have money yet?).
+let ledgerHasEntries = false;
+const ledger = { hasAny: async () => ledgerHasEntries };
+
 let settingsRepo = createInMemoryUserSettingsRepository();
 let secretsRepo = createInMemoryUserSecretRepository();
-let uc = createSettingsUseCases({ settings: settingsRepo, secrets: secretsRepo, vault });
+let uc = createSettingsUseCases({ settings: settingsRepo, secrets: secretsRepo, vault, ledger });
 
 beforeEach(() => {
+  ledgerHasEntries = false;
   settingsRepo = createInMemoryUserSettingsRepository();
   secretsRepo = createInMemoryUserSecretRepository();
-  uc = createSettingsUseCases({ settings: settingsRepo, secrets: secretsRepo, vault });
+  uc = createSettingsUseCases({ settings: settingsRepo, secrets: secretsRepo, vault, ledger });
 });
 
 describe("settings", () => {
@@ -78,5 +83,28 @@ describe("secrets", () => {
     await uc.saveSecret("u1", "profit", "pk_test_ABCDEFGH1234");
     await uc.removeSecret("u1", "profit");
     expect(await uc.listSecrets("u1")).toEqual([]);
+  });
+});
+
+describe("base currency lock", () => {
+  it("refuses to change base currency once the ledger has entries", async () => {
+    ledgerHasEntries = true;
+    const error = await uc.updateSettings("u1", { baseCurrency: "USD" }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(InvalidSettingsError);
+    expect((error as InvalidSettingsError).issues).toEqual([
+      { field: "baseCurrency", code: "locked" },
+    ]);
+    expect((await uc.getSettings("u1")).baseCurrency).toBe("COP");
+  });
+
+  it("allows the change with an empty ledger", async () => {
+    await uc.updateSettings("u1", { baseCurrency: "USD" });
+    expect((await uc.getSettings("u1")).baseCurrency).toBe("USD");
+  });
+
+  it("saving the same currency is fine with entries", async () => {
+    ledgerHasEntries = true;
+    await uc.updateSettings("u1", { baseCurrency: "COP", theme: "dark" });
+    expect((await uc.getSettings("u1")).theme).toBe("dark");
   });
 });

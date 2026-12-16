@@ -8,6 +8,7 @@ import { type Env, getEnv } from "../infra/config/env.ts";
 import { createAesGcmVault } from "../infra/crypto/aes-gcm-vault.ts";
 import type { Db } from "../infra/db/client.ts";
 import { createDb, pingDatabase } from "../infra/db/client.ts";
+import { createDrizzleFinanceUnitOfWork } from "../infra/db/repositories/drizzle-finance-unit-of-work.ts";
 import { createDrizzleUserSecretRepository } from "../infra/db/repositories/drizzle-user-secret-repository.ts";
 import { createDrizzleUserSettingsRepository } from "../infra/db/repositories/drizzle-user-settings-repository.ts";
 import { createOutboxMailer } from "../infra/email/outbox/outbox-mailer.ts";
@@ -52,10 +53,12 @@ export function getContainer(): Container {
     keys: new Map([[1, env.DATA_ENCRYPTION_KEY]]),
     currentVersion: 1,
   });
+  const financeUow = createDrizzleFinanceUnitOfWork(db);
   const settings = createSettingsUseCases({
     settings: createDrizzleUserSettingsRepository(db),
     secrets: createDrizzleUserSecretRepository(db),
     vault,
+    ledger: financeUow.read.ledger,
   });
   container = { env, logger, db, mailer, auth, settings, pingDatabase: () => pingDatabase(pool) };
   return container;

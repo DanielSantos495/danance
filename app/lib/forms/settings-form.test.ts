@@ -62,4 +62,10 @@ describe("settingsIssuesToErrors", () => {
         .fixedIncomeDay,
     ).toBe(es.settings.errors.required_together);
   });
+
+  it("explains the base-currency lock", () => {
+    expect(
+      settingsIssuesToErrors([{ field: "baseCurrency", code: "locked" }]).baseCurrency,
+    ).toContain("moneda base");
+  });
 });

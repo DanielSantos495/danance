@@ -38,7 +38,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
 export type SettingsIssue = {
   // keyof turns the property names of UserSettings into a union of string literals.
   field: keyof UserSettings;
-  code: "required_together" | "out_of_range" | "invalid" | "requires_fixed_income";
+  code: "required_together" | "out_of_range" | "invalid" | "requires_fixed_income" | "locked";
 };
 
 const MAX_DECIMALS = 4;
