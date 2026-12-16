@@ -1,29 +1,10 @@
 import { Resend } from "resend";
-import {
-  type BudgetUseCases,
-  createBudgetUseCases,
-  type FinanceDeps,
-} from "../application/finance/budget-use-cases.ts";
-import {
-  createExpenseUseCases,
-  type ExpenseUseCases,
-} from "../application/finance/expense-use-cases.ts";
-import {
-  createFixedIncomeUseCases,
-  type FixedIncomeUseCases,
-} from "../application/finance/fixed-income-use-cases.ts";
-import {
-  createIncomeUseCases,
-  type IncomeUseCases,
-} from "../application/finance/income-use-cases.ts";
-import {
-  createOverviewUseCases,
-  type OverviewUseCases,
-} from "../application/finance/overview-use-cases.ts";
-import {
-  createSavingsUseCases,
-  type SavingsUseCases,
-} from "../application/finance/savings-use-cases.ts";
+import type { BudgetUseCases } from "../application/finance/budget-use-cases.ts";
+import type { ExpenseUseCases } from "../application/finance/expense-use-cases.ts";
+import type { FixedIncomeUseCases } from "../application/finance/fixed-income-use-cases.ts";
+import type { IncomeUseCases } from "../application/finance/income-use-cases.ts";
+import type { OverviewUseCases } from "../application/finance/overview-use-cases.ts";
+import type { SavingsUseCases } from "../application/finance/savings-use-cases.ts";
 import {
   createSettingsUseCases,
   type SettingsUseCases,
@@ -42,6 +23,7 @@ import { createResendMailer } from "../infra/email/resend/resend-mailer.ts";
 import { createLogger, type Logger } from "../infra/logging/logger.ts";
 import { systemClock } from "../infra/time/system-clock.ts";
 import type { Mailer } from "../ports/mailer.ts";
+import { buildFinance } from "./finance.ts";
 
 export interface Container {
   env: Env;
@@ -112,22 +94,4 @@ export function getContainer(): Container {
     pingDatabase: () => pingDatabase(pool),
   };
   return container;
-}
-
-/**
- * Wires every finance use case from the same dependencies. Shared with the worker's
- * container, so the web app and the job run the exact same business code.
- */
-export function buildFinance(
-  deps: FinanceDeps & { onUserError: (error: unknown, userId: string) => void },
-) {
-  const incomes = createIncomeUseCases(deps);
-  return {
-    budgets: createBudgetUseCases(deps),
-    incomes,
-    expenses: createExpenseUseCases(deps),
-    savings: createSavingsUseCases(deps),
-    fixedIncome: createFixedIncomeUseCases({ ...deps, incomes }),
-    overview: createOverviewUseCases(deps),
-  };
 }

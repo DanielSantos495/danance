@@ -60,6 +60,25 @@ module.exports = {
       to: { path: ["^src/infra/", `^${dbPackages}(/|$)`, `node_modules/${dbPackages}/`] },
     },
     {
+      // pg-boss is the job runner. Only the worker process (src/jobs) talks to it; use cases
+      // stay unaware of queues, so the same code runs from a route or from a job.
+      name: "pg-boss-only-in-jobs",
+      severity: "error",
+      comment: "pg-boss may only be imported from src/jobs.",
+      from: { pathNot: "^src/jobs/" },
+      to: { path: "(^|node_modules/)pg-boss(/|$)" },
+    },
+    {
+      // Jobs are thin: they call use cases from src/application, built by src/composition.
+      name: "jobs-depend-on-application",
+      severity: "error",
+      comment: "src/jobs may import only src/jobs, src/application, src/composition and pg-boss.",
+      from: { path: "^src/jobs/", pathNot: "\\.test\\.ts$" },
+      to: {
+        pathNot: ["^src/(jobs|application|composition)/", "(^|node_modules/)pg-boss(/|$)"],
+      },
+    },
+    {
       // A cycle (a -> b -> a) makes modules impossible to load or reason about in isolation.
       name: "no-circular",
       severity: "error",

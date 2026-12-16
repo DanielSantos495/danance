@@ -16,6 +16,7 @@ Deferred by the owner on 2026-12-14. All must be done before real users sign up:
 - [ ] **Confirm the first scheduled backup** (08:00 UTC) appears in R2; the 2026-12-16 objects came from manual runs.
 - [ ] **HSTS at the edge** (section 8, plan Task 14 Step 1b).
 - [ ] **Google sign-in** (section 4, plan Task 13 Step 1).
+- [ ] **Worker service** (section 10, Phase 1 plan Task 14 Step 4): needed for automatic fixed incomes.
 
 ## 1. Names
 
@@ -264,3 +265,27 @@ Drill log:
 ### Local test
 
 `docker compose --profile ops run --rm backup /ops/test-local.sh` makes a throwaway key, backs up the dev database to `.tmp/backups`, restores it into `danance_restore` and compares the counts. Passed on 2026-12-14 (7 tables).
+
+## 10. Railway worker service — _pending_ (Phase 1, plan Task 14 Step 4)
+
+The worker runs the pg-boss jobs. Phase 1 has one: `income.fixed`, every hour at minute 5 (UTC), which registers due automatic fixed incomes. It is the same image as the web service with another start command.
+
+| Setting | Value |
+|---|---|
+| Service name | `worker` |
+| Source | The same GitHub repo and branch as `web` (`main`) |
+| Start command | `node build/worker/worker.js` |
+| Pre-deploy command | none (the web service runs the migrations) |
+| Public networking | none: no domain, no TCP proxy. The worker listens on nothing |
+| Restart policy | On failure |
+| Healthcheck | none (it serves no HTTP) |
+
+Variables: the worker validates the same environment as the web service (`src/infra/config/env.ts`), so add each web variable as a **reference** to the web service, for example `DATABASE_URL = ${{web.DATABASE_URL}}`. References keep one source of truth: rotating a secret on `web` updates the worker on its next deploy.
+
+Expected log after a deploy: `worker started` with `"queues":["income.fixed"]`; every hour, `fixed income job done` with `registered` (a count only, never amounts or user ids). A SIGTERM during a deploy logs `worker shutting down` then `worker stopped`.
+
+pg-boss keeps its tables in its own `pgboss` schema inside the same database. It creates and migrates them itself on start; Drizzle's migrations never touch them.
+
+Cost: one small always-on container, roughly US$0.5–1 per month on Hobby.
+
+Check that it works: set a fixed income with "registrar automáticamente" for today, at least one hour before the next minute 5 past the hour, and after 06:00 local time. After that minute passes, `/ingresos` shows the income with source "automático", and the log shows `registered: 1`.
