@@ -1145,29 +1145,30 @@ Claude prepares the values and checks results; the **Owner** clicks through ever
   4. Runs `restore-drill.sh` into `danance_restore`.
   5. Removes the scratch table, then exits with the drill's code.
 
-- [ ] **Step 1: Write the image and the scripts.**
-- [ ] **Step 2: Verify locally.** `docker compose --profile ops run --rm backup /ops/test-local.sh` ends with `restore drill OK` and exit code 0.
+- [x] **Step 1: Write the image and the scripts.**
+- [x] **Step 2: Verify locally.** `docker compose --profile ops run --rm backup /ops/test-local.sh` ends with `restore drill OK` and exit code 0.
 > **Deferred (owner, 2026-12-14):** Steps 3–6 wait until the MVP is ready for real users, together with edge HSTS (Task 14, Step 1b) and Google sign-in (Task 13, Step 1). Steps 1–2 are done: the image and scripts are on `main` and the local drill passes. They must be done before the first real user signs up.
+> **Done 2026-12-16:** the owner set up Steps 3–5; the first drill against R2 passed (6 tables). Pending: rotate the keys, which were exposed in a working file (runbook §9, "Key rotation").
 
-- [ ] **Step 3 (Owner): Set up Cloudflare R2.**
+- [x] **Step 3 (Owner): Set up Cloudflare R2.**
   - Create the bucket `danance-backups`.
   - Add a lifecycle rule that deletes objects after 30 days.
   - Create an API token with Object Read & Write scoped to that bucket only.
-- [ ] **Step 4 (Owner): Create the backup encryption key.**
-  - Run `docker compose --profile ops run --rm backup age-keygen`.
+- [x] **Step 4 (Owner): Create the backup encryption key.**
+  - Run `docker compose --profile ops run --rm --no-deps backup age-keygen -pq`.
   - Store the **private key** in the password manager, next to `DATA_ENCRYPTION_KEY` and never inside R2.
   - The **public key** becomes `BACKUP_AGE_RECIPIENT`.
-- [ ] **Step 5 (Owner): Create the Railway cron service `backup`** from the same repo:
+- [x] **Step 5 (Owner): Create the Railway cron service `backup`** from the same repo:
   - Root Directory `/ops/backup` (the root `.dockerignore` hides `ops/`), Dockerfile builder
   - Cron schedule `0 8 * * *` (08:00 UTC = 03:00 Bogotá)
   - Restart policy: never
   - Watch paths: `ops/backup/**`
   - Variables: `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `BACKUP_AGE_RECIPIENT` and the `R2_*` values
-- [ ] **Step 6: Run the first backup and drill it.**
+- [x] **Step 6: Run the first backup and drill it.**
   - Trigger a run from the dashboard and confirm both objects appear in R2.
   - Locally, run `restore-drill.sh` against the R2 object, with `AGE_IDENTITY_FILE` pointing to a temporary file holding the private key (deleted afterwards) and `RESTORE_DATABASE_URL` set to local `danance_restore`.
   - Expected: `restore drill OK`.
-- [ ] **Step 7: Checkpoint.** Suggested commit: `ops: add encrypted off-site Postgres backups with restore drill`.
+- [x] **Step 7: Checkpoint.** Suggested commit: `ops: add encrypted off-site Postgres backups with restore drill`.
 
 ---
 
@@ -1177,4 +1178,4 @@ Claude prepares the values and checks results; the **Owner** clicks through ever
 - `/ajustes` saves the §5.1 settings and stores the Profit and AI keys write-only and encrypted.
 - CI is green on `main`. Railway deploys only after CI passes and runs migrations before each release.
 - The Task 14 curl checks pass.
-- A daily encrypted backup lands in R2, and one restore drill has passed. _Deferred to the MVP launch, with edge HSTS and Google sign-in; see Task 15._
+- A daily encrypted backup lands in R2, and one restore drill has passed. _Done 2026-12-16; key rotation pending._
