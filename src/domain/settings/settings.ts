@@ -1,12 +1,14 @@
-import Decimal from "decimal.js";
+import type Decimal from "decimal.js";
+import { type BaseCurrency, MAX_AMOUNT } from "../money/money.ts";
+
+// Re-exported so existing imports keep working; currencies live with the money rules.
+export { BASE_CURRENCIES, type BaseCurrency } from "../money/money.ts";
 
 // `as const` tuples: the runtime list (used by validation and DB CHECKs) and the union type
 // are derived from one source, so they cannot drift apart.
-export const BASE_CURRENCIES = ["COP", "USD"] as const;
 export const THEMES = ["light", "dark", "system"] as const;
 export const AI_MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"] as const;
 
-export type BaseCurrency = (typeof BASE_CURRENCIES)[number];
 export type Theme = (typeof THEMES)[number];
 export type AiModel = (typeof AI_MODELS)[number];
 
@@ -40,10 +42,6 @@ export type SettingsIssue = {
 };
 
 const MAX_DECIMALS = 4;
-// NUMERIC(20,4) = 20 digits in total, 4 after the point, so at most 16 before it. Postgres
-// rejects anything larger with an overflow error, so catch it here as a validation issue.
-const MAX_INTEGER_DIGITS = 16;
-const AMOUNT_LIMIT = new Decimal(10).pow(MAX_INTEGER_DIGITS);
 
 /** Pure validation: returns every problem found (an empty array means valid). */
 export function validateSettings(settings: UserSettings): SettingsIssue[] {
@@ -59,7 +57,7 @@ export function validateSettings(settings: UserSettings): SettingsIssue[] {
   }
   if (amount !== null) {
     if (!amount.isFinite()) issues.push({ field: "fixedIncomeAmount", code: "invalid" });
-    else if (amount.lte(0) || amount.gte(AMOUNT_LIMIT)) {
+    else if (amount.lte(0) || amount.gte(MAX_AMOUNT)) {
       issues.push({ field: "fixedIncomeAmount", code: "out_of_range" });
     } else if (amount.decimalPlaces() > MAX_DECIMALS) {
       issues.push({ field: "fixedIncomeAmount", code: "invalid" });
