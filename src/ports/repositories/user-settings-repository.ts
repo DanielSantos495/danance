@@ -6,4 +6,9 @@ export interface UserSettingsRepository {
   find(userId: string): Promise<UserSettings | null>;
   /** Upsert: inserts the row, or replaces it when the user already has one. */
   save(userId: string, settings: UserSettings): Promise<void>;
+  /**
+   * Every user with automatic fixed income turned on. The one cross-user read in the app,
+   * used only by the hourly job; everything it does next is scoped by `userId` again.
+   */
+  listUsersWithAutoFixedIncome(): Promise<{ userId: string; settings: UserSettings }[]>;
 }

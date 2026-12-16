@@ -1,5 +1,30 @@
 import { Resend } from "resend";
 import {
+  type BudgetUseCases,
+  createBudgetUseCases,
+  type FinanceDeps,
+} from "../application/finance/budget-use-cases.ts";
+import {
+  createExpenseUseCases,
+  type ExpenseUseCases,
+} from "../application/finance/expense-use-cases.ts";
+import {
+  createFixedIncomeUseCases,
+  type FixedIncomeUseCases,
+} from "../application/finance/fixed-income-use-cases.ts";
+import {
+  createIncomeUseCases,
+  type IncomeUseCases,
+} from "../application/finance/income-use-cases.ts";
+import {
+  createOverviewUseCases,
+  type OverviewUseCases,
+} from "../application/finance/overview-use-cases.ts";
+import {
+  createSavingsUseCases,
+  type SavingsUseCases,
+} from "../application/finance/savings-use-cases.ts";
+import {
   createSettingsUseCases,
   type SettingsUseCases,
 } from "../application/settings/settings-use-cases.ts";
@@ -8,12 +33,14 @@ import { type Env, getEnv } from "../infra/config/env.ts";
 import { createAesGcmVault } from "../infra/crypto/aes-gcm-vault.ts";
 import type { Db } from "../infra/db/client.ts";
 import { createDb, pingDatabase } from "../infra/db/client.ts";
+import { newId } from "../infra/db/id.ts";
 import { createDrizzleFinanceUnitOfWork } from "../infra/db/repositories/drizzle-finance-unit-of-work.ts";
 import { createDrizzleUserSecretRepository } from "../infra/db/repositories/drizzle-user-secret-repository.ts";
 import { createDrizzleUserSettingsRepository } from "../infra/db/repositories/drizzle-user-settings-repository.ts";
 import { createOutboxMailer } from "../infra/email/outbox/outbox-mailer.ts";
 import { createResendMailer } from "../infra/email/resend/resend-mailer.ts";
 import { createLogger, type Logger } from "../infra/logging/logger.ts";
+import { systemClock } from "../infra/time/system-clock.ts";
 import type { Mailer } from "../ports/mailer.ts";
 
 export interface Container {
@@ -23,6 +50,12 @@ export interface Container {
   mailer: Mailer;
   auth: Auth;
   settings: SettingsUseCases;
+  budgets: BudgetUseCases;
+  incomes: IncomeUseCases;
+  expenses: ExpenseUseCases;
+  savings: SavingsUseCases;
+  fixedIncome: FixedIncomeUseCases;
+  overview: OverviewUseCases;
   pingDatabase(): Promise<boolean>;
 }
 
@@ -54,12 +87,47 @@ export function getContainer(): Container {
     currentVersion: 1,
   });
   const financeUow = createDrizzleFinanceUnitOfWork(db);
+  const settingsRepo = createDrizzleUserSettingsRepository(db);
   const settings = createSettingsUseCases({
-    settings: createDrizzleUserSettingsRepository(db),
+    settings: settingsRepo,
     secrets: createDrizzleUserSecretRepository(db),
     vault,
     ledger: financeUow.read.ledger,
   });
-  container = { env, logger, db, mailer, auth, settings, pingDatabase: () => pingDatabase(pool) };
+  const finance = buildFinance({
+    uow: financeUow,
+    settings: settingsRepo,
+    clock: systemClock,
+    newId,
+    onUserError: (err, userId) => logger.error({ err, userId }, "fixed income registration failed"),
+  });
+  container = {
+    env,
+    logger,
+    db,
+    mailer,
+    auth,
+    settings,
+    ...finance,
+    pingDatabase: () => pingDatabase(pool),
+  };
   return container;
+}
+
+/**
+ * Wires every finance use case from the same dependencies. Shared with the worker's
+ * container, so the web app and the job run the exact same business code.
+ */
+export function buildFinance(
+  deps: FinanceDeps & { onUserError: (error: unknown, userId: string) => void },
+) {
+  const incomes = createIncomeUseCases(deps);
+  return {
+    budgets: createBudgetUseCases(deps),
+    incomes,
+    expenses: createExpenseUseCases(deps),
+    savings: createSavingsUseCases(deps),
+    fixedIncome: createFixedIncomeUseCases({ ...deps, incomes }),
+    overview: createOverviewUseCases(deps),
+  };
 }
