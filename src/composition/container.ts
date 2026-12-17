@@ -1,4 +1,10 @@
 import { Resend } from "resend";
+import type { BudgetUseCases } from "../application/finance/budget-use-cases.ts";
+import type { ExpenseUseCases } from "../application/finance/expense-use-cases.ts";
+import type { FixedIncomeUseCases } from "../application/finance/fixed-income-use-cases.ts";
+import type { IncomeUseCases } from "../application/finance/income-use-cases.ts";
+import type { OverviewUseCases } from "../application/finance/overview-use-cases.ts";
+import type { SavingsUseCases } from "../application/finance/savings-use-cases.ts";
 import {
   createSettingsUseCases,
   type SettingsUseCases,
@@ -8,12 +14,16 @@ import { type Env, getEnv } from "../infra/config/env.ts";
 import { createAesGcmVault } from "../infra/crypto/aes-gcm-vault.ts";
 import type { Db } from "../infra/db/client.ts";
 import { createDb, pingDatabase } from "../infra/db/client.ts";
+import { newId } from "../infra/db/id.ts";
+import { createDrizzleFinanceUnitOfWork } from "../infra/db/repositories/drizzle-finance-unit-of-work.ts";
 import { createDrizzleUserSecretRepository } from "../infra/db/repositories/drizzle-user-secret-repository.ts";
 import { createDrizzleUserSettingsRepository } from "../infra/db/repositories/drizzle-user-settings-repository.ts";
 import { createOutboxMailer } from "../infra/email/outbox/outbox-mailer.ts";
 import { createResendMailer } from "../infra/email/resend/resend-mailer.ts";
 import { createLogger, type Logger } from "../infra/logging/logger.ts";
+import { systemClock } from "../infra/time/system-clock.ts";
 import type { Mailer } from "../ports/mailer.ts";
+import { buildFinance } from "./finance.ts";
 
 export interface Container {
   env: Env;
@@ -22,6 +32,12 @@ export interface Container {
   mailer: Mailer;
   auth: Auth;
   settings: SettingsUseCases;
+  budgets: BudgetUseCases;
+  incomes: IncomeUseCases;
+  expenses: ExpenseUseCases;
+  savings: SavingsUseCases;
+  fixedIncome: FixedIncomeUseCases;
+  overview: OverviewUseCases;
   pingDatabase(): Promise<boolean>;
 }
 
@@ -52,11 +68,31 @@ export function getContainer(): Container {
     keys: new Map([[1, env.DATA_ENCRYPTION_KEY]]),
     currentVersion: 1,
   });
+  const financeUow = createDrizzleFinanceUnitOfWork(db);
+  const settingsRepo = createDrizzleUserSettingsRepository(db);
   const settings = createSettingsUseCases({
-    settings: createDrizzleUserSettingsRepository(db),
+    settings: settingsRepo,
     secrets: createDrizzleUserSecretRepository(db),
     vault,
+    ledger: financeUow.read.ledger,
+    clock: systemClock,
   });
-  container = { env, logger, db, mailer, auth, settings, pingDatabase: () => pingDatabase(pool) };
+  const finance = buildFinance({
+    uow: financeUow,
+    settings: settingsRepo,
+    clock: systemClock,
+    newId,
+    onUserError: (err, userId) => logger.error({ err, userId }, "fixed income registration failed"),
+  });
+  container = {
+    env,
+    logger,
+    db,
+    mailer,
+    auth,
+    settings,
+    ...finance,
+    pingDatabase: () => pingDatabase(pool),
+  };
   return container;
 }

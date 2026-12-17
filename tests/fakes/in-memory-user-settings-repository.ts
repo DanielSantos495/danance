@@ -12,5 +12,10 @@ export function createInMemoryUserSettingsRepository(): UserSettingsRepository {
     async save(userId, settings) {
       rows.set(userId, { ...settings });
     },
+    async listUsersWithAutoFixedIncome() {
+      return [...rows.entries()]
+        .filter(([, s]) => s.fixedIncomeAuto && s.fixedIncomeAmount !== null)
+        .map(([userId, settings]) => ({ userId, settings: { ...settings } }));
+    },
   };
 }

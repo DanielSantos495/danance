@@ -21,7 +21,9 @@ FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 
-# Stage 2 - build: compile the React Router app into build/client and build/server.
+# Stage 2 - build: compile the React Router app into build/client and build/server, and the
+# pg-boss worker into build/worker (it ships inside build/, so the runtime stage needs no
+# extra COPY; the Railway `worker` service starts it with `node build/worker/worker.js`).
 FROM deps AS build
 COPY . .
 RUN pnpm build

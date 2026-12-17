@@ -5,6 +5,9 @@ import {
   type UserSettings,
   validateSettings,
 } from "../../domain/settings/settings.ts";
+import { todayIn } from "../../domain/time/calendar.ts";
+import type { Clock } from "../../ports/clock.ts";
+import type { LedgerRepository } from "../../ports/repositories/ledger-repository.ts";
 import type {
   SecretMeta,
   UserSecretRepository,
@@ -41,7 +44,24 @@ type Deps = {
   settings: UserSettingsRepository;
   secrets: UserSecretRepository;
   vault: SecretVault;
+  // `Pick<T, K>` keeps only the listed members of a type: settings needs one question
+  // answered by the ledger ("any entries yet?"), so it depends on just that method.
+  ledger: Pick<LedgerRepository, "hasAny">;
+  clock: Clock;
 };
+
+/**
+ * The new `fixedIncomeSince`: today when the fixed income starts, moves to another day or
+ * turns automatic (each can make a past due date look "new"); unchanged otherwise.
+ */
+function nextFixedIncomeSince(current: UserSettings, merged: UserSettings, today: string) {
+  if (merged.fixedIncomeAmount === null || merged.fixedIncomeDay === null) return null;
+  const restarted =
+    current.fixedIncomeAmount === null ||
+    current.fixedIncomeDay !== merged.fixedIncomeDay ||
+    (!current.fixedIncomeAuto && merged.fixedIncomeAuto);
+  return restarted ? (today as UserSettings["fixedIncomeSince"]) : current.fixedIncomeSince;
+}
 
 const MIN_SECRET_LENGTH = 8;
 const MAX_SECRET_LENGTH = 512;
@@ -63,8 +83,20 @@ export function createSettingsUseCases(deps: Deps): SettingsUseCases {
     async updateSettings(userId, patch) {
       // Merge the patch over what is stored, then validate the WHOLE result: rules like
       // "auto requires an amount" depend on fields the patch may not mention.
-      const merged = { ...(await getSettings(userId)), ...patch };
+      const current = await getSettings(userId);
+      const merged = { ...current, ...patch };
+      // Never trusted from the patch: the server decides when the setup changed.
+      merged.fixedIncomeSince = nextFixedIncomeSince(
+        current,
+        merged,
+        todayIn(merged.timezone, deps.clock.now()),
+      );
       const issues = validateSettings(merged);
+      // Base-currency lock: once money is recorded, switching COP <-> USD would add pesos
+      // and dollars in one SUM, so the change is refused instead of silently mixing them.
+      if (merged.baseCurrency !== current.baseCurrency && (await deps.ledger.hasAny(userId))) {
+        issues.push({ field: "baseCurrency", code: "locked" });
+      }
       if (issues.length > 0) throw new InvalidSettingsError(issues);
       await deps.settings.save(userId, merged);
       return merged;

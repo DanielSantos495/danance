@@ -30,6 +30,21 @@ describe("settings and secret repositories", () => {
     expect((await settingsRepo.find(a.id))!.fixedIncomeAmount!.toFixed(4)).toBe("1234567.8912");
   });
 
+  it("lists only users with automatic fixed income", async () => {
+    const a = await createTestUser();
+    const b = await createTestUser();
+    await settingsRepo.save(a.id, {
+      ...DEFAULT_SETTINGS,
+      fixedIncomeAmount: new Decimal(1000),
+      fixedIncomeDay: 5,
+      fixedIncomeAuto: true,
+    });
+    await settingsRepo.save(b.id, DEFAULT_SETTINGS);
+    const listed = await settingsRepo.listUsersWithAutoFixedIncome();
+    expect(listed.map((row) => row.userId)).toEqual([a.id]);
+    expect(listed[0]?.settings.fixedIncomeDay).toBe(5);
+  });
+
   it("upserts: a second save replaces the first", async () => {
     const a = await createTestUser();
     await settingsRepo.save(a.id, DEFAULT_SETTINGS);

@@ -39,6 +39,10 @@ export async function loader({ request }: Route.LoaderArgs) {
 
 const NAV_ITEMS = [
   { to: "/", label: es.nav.home, end: true },
+  { to: "/ingresos", label: es.nav.incomes, end: false },
+  { to: "/gastos", label: es.nav.expenses, end: false },
+  { to: "/presupuestos", label: es.nav.budgets, end: false },
+  { to: "/ahorros", label: es.nav.savings, end: false },
   { to: "/ajustes", label: es.nav.settings, end: false },
 ] as const;
 
@@ -53,8 +57,14 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
             From 640px (sm) everything shares one row. */}
         <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
           <Brand />
-          <nav aria-label={es.nav.label} className="order-last w-full sm:order-none sm:w-auto">
-            <ul className="flex items-center gap-1">
+          {/* overflow-x-auto: six links are wider than a phone, so the nav scrolls sideways
+              inside its own strip. Without it the page itself grows wider than the screen
+              and mobile browsers zoom everything out. min-w-0 lets the flex item shrink. */}
+          <nav
+            aria-label={es.nav.label}
+            className="order-last w-full min-w-0 overflow-x-auto sm:order-none sm:w-auto"
+          >
+            <ul className="flex w-max items-center gap-1">
               {NAV_ITEMS.map((item) => (
                 <li key={item.to}>
                   {/* NavLink sets aria-current="page" on the active link; we style that. */}
@@ -62,7 +72,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                     to={item.to}
                     end={item.end}
                     className={cn(
-                      "inline-flex h-8 items-center rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors outline-none",
+                      "inline-flex h-8 items-center rounded-md px-3 text-sm whitespace-nowrap font-medium text-muted-foreground transition-colors outline-none",
                       "hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
                       "aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground",
                     )}

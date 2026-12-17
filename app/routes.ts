@@ -24,6 +24,10 @@ export default [
   // Private pages: the layout's loader requires a session for every child.
   layout("routes/app-layout.tsx", [
     index("routes/home.tsx"),
+    route("ingresos", "routes/incomes.tsx"),
+    route("gastos", "routes/expenses.tsx"),
+    route("presupuestos", "routes/budgets.tsx"),
+    route("ahorros", "routes/savings.tsx"),
     route("ajustes", "routes/settings.tsx"),
   ]),
 ] satisfies RouteConfig;
