@@ -27,3 +27,13 @@ const schema = z.discriminatedUnion("intent", [
 export function parseLeftoverForm(form: FormData): ParsedForm<LeftoverAction> {
   return parseForm(schema, form);
 }
+
+/**
+ * The card a submit came from, read before validation: a failed parse has no `value`,
+ * but the dashboard still needs to know which card shows the errors.
+ */
+export function leftoverCardOf(form: FormData): string | undefined {
+  const itemId = form.get("itemId");
+  // FormData values are `string | File`; only a non-empty string can name a card.
+  return typeof itemId === "string" && itemId !== "" ? itemId : undefined;
+}

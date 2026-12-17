@@ -72,6 +72,14 @@ test("writes off an unrecorded leftover", async ({ page }) => {
   await expect(section.getByText(cop("100.000"), { exact: true })).toBeVisible();
 });
 
+test("shows an invalid amount on its card", async ({ page }) => {
+  const mercado = leftoverCard(page, "500.000", "Mercado");
+  await mercado.locator("summary", { hasText: L.writeOff }).click();
+  await mercado.getByLabel(es.finance.amount, { exact: true }).last().fill("abc");
+  await mercado.getByRole("button", { name: L.writeOffSubmit, exact: true }).click();
+  await expect(mercado.getByText(es.finance.form.invalidAmount)).toBeVisible();
+});
+
 test("snoozes a leftover", async ({ page }) => {
   const mercado = leftoverCard(page, "500.000", "Mercado");
   await mercado.getByRole("button", { name: L.snooze, exact: true }).click();

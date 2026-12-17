@@ -192,7 +192,7 @@ export function createInMemoryFinance() {
             available: sum(rows.map((e) => e.amount)),
             assigned: sum(
               inRange
-                .filter((e) => e.type === "allocation" || e.type === "transfer_in")
+                .filter((e) => ["allocation", "transfer_in", "transfer_out"].includes(e.type))
                 .map((e) => e.amount),
             ),
             spent: sum(inRange.filter((e) => e.type === "expense").map((e) => e.amount)).neg(),

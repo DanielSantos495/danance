@@ -12,7 +12,12 @@ import { type Period, periodOf, periodRange, previousPeriod } from "../../domain
 import type { FinanceRepositories } from "../../ports/finance-unit-of-work.ts";
 import type { ReviewResolution } from "../../ports/repositories/review-item-repository.ts";
 import type { FinanceDeps } from "./budget-use-cases.ts";
-import { type InputIssue, InvalidInputError, NotFoundError } from "./errors.ts";
+import {
+  ArchivedBudgetError,
+  type InputIssue,
+  InvalidInputError,
+  NotFoundError,
+} from "./errors.ts";
 import { cleanText } from "./income-use-cases.ts";
 import { transferInTx } from "./transfer-use-cases.ts";
 import { userCalendar } from "./user-calendar.ts";
@@ -194,6 +199,11 @@ export function createLeftoverUseCases(deps: Deps): LeftoverUseCases {
             throw new InvalidInputError([{ field: "form", code: "not_a_source" }]);
           }
         }
+        // The entry is dated in the reviewed month, so it can't admit more than that month
+        // left over (money that arrived later was never part of this leftover).
+        if (input.amount.gt(item.amount)) {
+          throw new InvalidInputError([{ field: "amount", code: "exceeds_leftover" }]);
+        }
         const available =
           (await repos.ledger.balances(userId)).get(item.budgetId) ?? new Decimal(0);
         if (input.amount.gt(available)) {
@@ -236,8 +246,14 @@ export function createLeftoverUseCases(deps: Deps): LeftoverUseCases {
         if (issues.length > 0) throw new InvalidInputError(issues);
         const entry = await repos.ledger.find(userId, entryId);
         if (entry?.type !== "unrecorded_adjustment") throw new NotFoundError("adjustment");
-        // Voiding only gives money back, so no balance can go negative; the card stays
-        // resolved (history is never rewritten).
+        if (entry.voidedAt) return;
+        // Voiding gives money back, so no balance goes negative; but an archived budget
+        // can't hold money (archiving needs a zero balance), same rule as an expense void.
+        if (entry.budgetId !== null) {
+          const budget = await repos.budgets.find(userId, entry.budgetId);
+          if (budget?.status === "archived") throw new ArchivedBudgetError();
+        }
+        // The card stays resolved: history is never rewritten.
         await repos.ledger.voidById(userId, entryId, cleanReason, clock.now());
       });
     },

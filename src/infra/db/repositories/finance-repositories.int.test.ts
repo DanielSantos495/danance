@@ -159,7 +159,7 @@ describe("finance repositories", () => {
     expect(balances.get(null)?.toFixed()).toBe("5");
   });
 
-  it("monthTotals respects the period range", async () => {
+  it("monthTotals respects the period range and nets transfers", async () => {
     const { id: u } = await createTestUser();
     const budget = aBudget();
     await budgets.insert(u, budget);
@@ -174,6 +174,12 @@ describe("finance repositories", () => {
       }),
       anEntry({
         budgetId: budget.id,
+        type: "transfer_out",
+        amount: new Decimal(-30),
+        occurredOn: day("2026-12-03"),
+      }),
+      anEntry({
+        budgetId: budget.id,
         type: "expense",
         amount: new Decimal(-40),
         occurredOn: day("2026-12-31"),
@@ -181,8 +187,9 @@ describe("finance repositories", () => {
     ]);
     const [row] = await ledger.monthTotals(u, day("2026-12-01"), day("2026-12-31"));
     expect(row?.budgetId).toBe(budget.id);
-    expect(row?.available.toFixed()).toBe("470");
-    expect(row?.assigned.toFixed()).toBe("210");
+    expect(row?.available.toFixed()).toBe("440");
+    // Money moved out this month lowers assigned: 200 + 10 in − 30 out.
+    expect(row?.assigned.toFixed()).toBe("180");
     expect(row?.spent.toFixed()).toBe("40");
   });
 

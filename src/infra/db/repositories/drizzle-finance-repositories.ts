@@ -348,7 +348,9 @@ export function createDrizzleFinanceRepositories(db: Executor): FinanceRepositor
           .select({
             budgetId: ledgerEntry.budgetId,
             available: sql<string>`sum(${ledgerEntry.amount})`,
-            assigned: sql<string>`sum(${ledgerEntry.amount}) FILTER (WHERE ${inRange} AND ${ledgerEntry.type} IN ('allocation', 'transfer_in'))`,
+            // Transfers count both legs: money moved out lowers the source's assigned, so a
+            // move between budgets never inflates the month's total.
+            assigned: sql<string>`sum(${ledgerEntry.amount}) FILTER (WHERE ${inRange} AND ${ledgerEntry.type} IN ('allocation', 'transfer_in', 'transfer_out'))`,
             spent: sql<string>`-sum(${ledgerEntry.amount}) FILTER (WHERE ${inRange} AND ${ledgerEntry.type} = 'expense')`,
           })
           .from(ledgerEntry)

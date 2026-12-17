@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseLeftoverForm } from "./leftover-form";
+import { leftoverCardOf, parseLeftoverForm } from "./leftover-form";
 
 const form = (fields: Record<string, string>) => {
   const data = new FormData();
@@ -48,5 +48,13 @@ describe("parseLeftoverForm", () => {
       ok: true,
       value: { intent: "keep", itemId: ITEM },
     });
+  });
+
+  it("names the card even when the amount is invalid", () => {
+    const data = form({ intent: "write-off", itemId: ITEM, amount: "abc" });
+    expect(parseLeftoverForm(data).ok).toBe(false);
+    // The dashboard shows the error on this card only, so it needs the id despite the failure.
+    expect(leftoverCardOf(data)).toBe(ITEM);
+    expect(leftoverCardOf(form({ intent: "keep" }))).toBeUndefined();
   });
 });

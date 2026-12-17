@@ -14,7 +14,7 @@ import { es } from "~/i18n/es";
 import { formatAmountForInput } from "~/lib/amount-input";
 import type { AppOutletContext } from "~/lib/app-context";
 import { type FinanceActionResult, formFailure, runFinanceIntent } from "~/lib/finance.server";
-import { parseLeftoverForm } from "~/lib/forms/leftover-form";
+import { leftoverCardOf, parseLeftoverForm } from "~/lib/forms/leftover-form";
 import { monthSentenceText } from "~/lib/month-sentence";
 import { requireUser } from "~/lib/session.server";
 import type { Route } from "./+types/home";
@@ -32,7 +32,8 @@ function toCard(
     leftover: month.leftover.toFixed(),
     leftoverMonth,
     available: month.available.toFixed(),
-    assigned: month.assigned.toFixed(),
+    // Moving more out than came in this month nets below zero; the card shows 0 then.
+    assigned: Decimal.max(month.assigned, 0).toFixed(),
     spent: month.spent.toFixed(),
     spentPct: month.assigned.gt(0)
       ? month.spent.div(month.assigned).times(100).floor().toNumber()
@@ -109,8 +110,17 @@ export async function loader({ request }: Route.LoaderArgs) {
  */
 export async function action({ request }: Route.ActionArgs) {
   const user = await requireUser(request);
-  const parsed = parseLeftoverForm(await request.formData());
-  if (!parsed.ok) return formFailure("leftover", parsed.errors);
+  const form = await request.formData();
+  const parsed = parseLeftoverForm(form);
+  // Target the failing card, or its field errors (e.g. "abc" as amount) would show nowhere.
+  if (!parsed.ok) {
+    const intent = form.get("intent");
+    return formFailure(
+      typeof intent === "string" ? intent : "leftover",
+      parsed.errors,
+      leftoverCardOf(form),
+    );
+  }
   const input = parsed.value;
   const { leftovers } = getContainer();
   const work = () => {
@@ -145,8 +155,10 @@ export default function Home({ loaderData }: Route.ComponentProps) {
     pots,
   } = loaderData;
   const result = useActionData<FinanceActionResult>();
-  const errorsFor = (itemId: string) =>
-    result && !result.ok && result.target === itemId ? result.errors : undefined;
+  const failureFor = (itemId: string) =>
+    result && !result.ok && result.target === itemId
+      ? { intent: result.intent, errors: result.errors ?? {} }
+      : undefined;
 
   return (
     <div className="flex flex-col gap-8">
@@ -185,7 +197,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                 card={card}
                 targets={moveTargets}
                 currency={currency}
-                errors={errorsFor(card.itemId)}
+                failure={failureFor(card.itemId)}
               />
             ))}
           </div>

@@ -233,6 +233,7 @@ export const es = {
         "De ahí no puede salir dinero: elige un presupuesto de gasto activo o Sin asignar.",
       not_a_destination: "Ese destino no existe o está archivado.",
       insufficient_funds: "No hay tanto dinero disponible ahí.",
+      exceeds_leftover: "No puede ser más de lo que sobró ese mes.",
       already_voided:
         "Este registro ya fue anulado o corregido; recarga la página para ver el actual.",
       generic: "Revisa este campo.",

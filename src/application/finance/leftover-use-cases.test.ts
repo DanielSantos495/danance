@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createFinanceHarness, draft } from "../../../tests/fakes/finance-harness.ts";
 import type { IsoDate, Period } from "../../domain/time/calendar.ts";
 import { createBudgetUseCases } from "./budget-use-cases.ts";
-import { InvalidInputError } from "./errors.ts";
+import { ArchivedBudgetError, InvalidInputError } from "./errors.ts";
 import { createExpenseUseCases } from "./expense-use-cases.ts";
 import { createIncomeUseCases } from "./income-use-cases.ts";
 import { createLeftoverUseCases } from "./leftover-use-cases.ts";
@@ -193,10 +193,32 @@ describe("leftover review", () => {
     expect((await s.h.repos.reviewItems.find(U, item.id))?.status).toBe("written_off");
   });
 
+  it("write off can't exceed the reviewed leftover", async () => {
+    const item = await itemOf(s.mercado.id);
+    // A December income lifts Mercado to 1.000, but November only left 500 to admit.
+    await createIncomeUseCases(s.h.deps).register(U, {
+      amount: new Decimal(1000),
+      receivedOn: "2026-12-05" as IsoDate,
+      note: "",
+      mode: "all",
+      targetBudgetId: null,
+    });
+    expect(
+      await codesOf(s.leftovers.writeOff(U, item.id, { amount: new Decimal(501), note: "" })),
+    ).toEqual(["exceeds_leftover"]);
+  });
+
   it("write off can't exceed the current balance", async () => {
     const item = await itemOf(null);
+    // Sin asignar left 200, but 50 of it was spent in December: only 150 remain.
+    await s.expenses.record(U, {
+      amount: new Decimal(50),
+      spentOn: "2026-12-10" as IsoDate,
+      budgetId: null,
+      note: "",
+    });
     expect(
-      await codesOf(s.leftovers.writeOff(U, item.id, { amount: new Decimal(201), note: "" })),
+      await codesOf(s.leftovers.writeOff(U, item.id, { amount: new Decimal(151), note: "" })),
     ).toEqual(["insufficient_funds"]);
   });
 
@@ -230,6 +252,25 @@ describe("leftover review", () => {
     await s.leftovers.voidAdjustment(U, entry?.id ?? "", "me equivoqué");
     expect(await balance(s.mercado.id)).toBe("500");
     expect((await s.h.repos.reviewItems.find(U, item.id))?.status).toBe("written_off");
+  });
+
+  it("refuses to void an adjustment of an archived budget", async () => {
+    const item = await itemOf(s.mercado.id);
+    await s.leftovers.writeOff(U, item.id, { amount: new Decimal(100), note: "" });
+    // Spend the rest so Mercado can be archived (archiving needs a zero balance).
+    await s.expenses.record(U, {
+      amount: new Decimal(400),
+      spentOn: "2026-12-10" as IsoDate,
+      budgetId: s.mercado.id,
+      note: "",
+    });
+    await s.budgets.archive(U, s.mercado.id);
+    const [entry] = await s.leftovers.listAdjustments(U, "2026-11" as Period);
+    // Voiding would put 100 back into a budget nobody can spend from or see.
+    await expect(s.leftovers.voidAdjustment(U, entry?.id ?? "", null)).rejects.toBeInstanceOf(
+      ArchivedBudgetError,
+    );
+    expect(await balance(s.mercado.id)).toBe("0");
   });
 
   it("averages unrecorded adjustments over closed months", async () => {

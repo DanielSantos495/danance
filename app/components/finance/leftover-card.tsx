@@ -33,15 +33,19 @@ export function LeftoverCard({
   card,
   targets,
   currency,
-  errors,
+  failure,
 }: {
   card: LeftoverCardData;
   targets: MoveTargetData[];
   currency: BaseCurrency;
-  errors: FormErrors | undefined;
+  /** The last failed submit from this card: which button (intent) and its errors. */
+  failure: { intent: string; errors: FormErrors } | undefined;
 }) {
   const id = (field: string) => `leftover-${card.itemId}-${field}`;
-  const e = errors ?? {};
+  const e = failure?.errors ?? {};
+  // Both forms have an `amount` field, so each shows only the errors of its own intent.
+  const move = failure?.intent === "move" ? e : {};
+  const off = failure?.intent === "write-off" ? e : {};
   return (
     <article className="flex flex-col gap-3 rounded-xl border border-primary/40 bg-accent/40 p-4">
       <div className="flex flex-col gap-1">
@@ -58,14 +62,15 @@ export function LeftoverCard({
 
       {/* <details> opens and closes without JavaScript, so the extra fields stay hidden
           until the user picks that option. */}
-      <details className="group">
+      {/* A failed submit reopens its section (without JS the reload closed it). */}
+      <details className="group" open={failure?.intent === "move" || undefined}>
         <summary className="cursor-pointer text-sm font-medium underline-offset-4 hover:underline">
           {L.move}
         </summary>
         <Form method="post" className="mt-3 flex flex-col gap-3">
           <input type="hidden" name="itemId" value={card.itemId} />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field id={id("to")} label={L.moveTo} error={e.toBudgetId}>
+            <Field id={id("to")} label={L.moveTo} error={move.toBudgetId}>
               <select
                 id={id("to")}
                 name="toBudgetId"
@@ -81,7 +86,7 @@ export function LeftoverCard({
                   ))}
               </select>
             </Field>
-            <Field id={id("move-amount")} label={es.finance.amount} error={e.amount}>
+            <Field id={id("move-amount")} label={es.finance.amount} error={move.amount}>
               <Input
                 id={id("move-amount")}
                 name="amount"
@@ -90,7 +95,7 @@ export function LeftoverCard({
                 required
               />
             </Field>
-            <Field id={id("move-note")} label={es.finance.note} error={e.note}>
+            <Field id={id("move-note")} label={es.finance.note} error={move.note}>
               <Input id={id("move-note")} name="note" maxLength={200} />
             </Field>
           </div>
@@ -102,14 +107,14 @@ export function LeftoverCard({
         </Form>
       </details>
 
-      <details>
+      <details open={failure?.intent === "write-off" || undefined}>
         <summary className="cursor-pointer text-sm font-medium underline-offset-4 hover:underline">
           {L.writeOff}
         </summary>
         <Form method="post" className="mt-3 flex flex-col gap-3">
           <input type="hidden" name="itemId" value={card.itemId} />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field id={id("off-amount")} label={es.finance.amount} error={e.amount}>
+            <Field id={id("off-amount")} label={es.finance.amount} error={off.amount}>
               <Input
                 id={id("off-amount")}
                 name="amount"
@@ -118,7 +123,7 @@ export function LeftoverCard({
                 required
               />
             </Field>
-            <Field id={id("off-note")} label={es.finance.note} error={e.note}>
+            <Field id={id("off-note")} label={es.finance.note} error={off.note}>
               <Input id={id("off-note")} name="note" maxLength={200} />
             </Field>
           </div>

@@ -126,4 +126,27 @@ describe("overview leftovers", () => {
     await s.leftovers.writeOff(U, item?.id ?? "", { amount: new Decimal(40), note: "" });
     expect((await s.overview.get(U)).unrecordedMonthlyAverage?.toFixed()).toBe("40");
   });
+
+  it("moving money between spending budgets keeps the month's assigned total", async () => {
+    await createIncomeUseCases(s.h.deps).register(U, {
+      amount: new Decimal(1000),
+      receivedOn: "2026-12-05" as IsoDate,
+      note: "",
+      mode: "all",
+      targetBudgetId: null,
+    });
+    const before = await s.overview.get(U);
+    await s.transfers.transfer(U, {
+      fromBudgetId: null,
+      toBudgetId: s.mercado.id,
+      amount: new Decimal(100),
+      occurredOn: "2026-12-10" as IsoDate,
+      note: "",
+    });
+    const after = await s.overview.get(U);
+    // A transfer only moves money: the receiver gains what the source loses.
+    expect(after.budgets.find((b) => b.id === s.mercado.id)?.assigned.toFixed()).toBe("600");
+    expect(after.unassigned.assigned.toFixed()).toBe("0");
+    expect(after.sentence).toEqual(before.sentence);
+  });
 });
