@@ -54,7 +54,7 @@ export interface SavingsUseCases {
 
 async function requireActivePot(repos: FinanceRepositories, userId: string, budgetId: string) {
   const pot = await repos.budgets.find(userId, budgetId);
-  if (!pot || pot.status !== "active" || pot.kind !== "savings") {
+  if (pot?.status !== "active" || pot.kind !== "savings") {
     throw new InvalidInputError([{ field: "budgetId", code: "target_unavailable" }]);
   }
   return pot;
@@ -146,7 +146,7 @@ export function createSavingsUseCases(deps: FinanceDeps): SavingsUseCases {
             issues.push({ field: "destinationBudgetId", code: "same_budget" });
           } else {
             const destination = await repos.budgets.find(userId, destinationId);
-            if (!destination || destination.status !== "active") {
+            if (destination?.status !== "active") {
               issues.push({ field: "destinationBudgetId", code: "target_unavailable" });
             }
           }
@@ -195,7 +195,7 @@ export function createSavingsUseCases(deps: FinanceDeps): SavingsUseCases {
         const cleanReason = cleanText(reason, "reason", issues) || null;
         if (issues.length > 0) throw new InvalidInputError(issues);
         const entry = await repos.ledger.find(userId, entryId);
-        if (!entry || entry.type !== "savings_withdrawal") throw new NotFoundError("withdrawal");
+        if (entry?.type !== "savings_withdrawal") throw new NotFoundError("withdrawal");
         if (entry.voidedAt) return;
         const legs = entry.transferGroupId
           ? await repos.ledger.list(userId, { transferGroupId: entry.transferGroupId })

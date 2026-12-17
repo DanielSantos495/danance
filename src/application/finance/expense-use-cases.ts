@@ -51,7 +51,7 @@ export function createExpenseUseCases(deps: FinanceDeps): ExpenseUseCases {
     const note = cleanText(input.note, "note", issues);
     if (input.budgetId !== null) {
       const budget = await repos.budgets.find(userId, input.budgetId);
-      if (!budget || budget.status !== "active") {
+      if (budget?.status !== "active") {
         issues.push({ field: "budgetId", code: "target_unavailable" });
       } else if (budget.kind !== "spending") {
         // Pots lose money only through withdrawals, which can't exceed the balance.
@@ -87,7 +87,7 @@ export function createExpenseUseCases(deps: FinanceDeps): ExpenseUseCases {
     const cleanReason = cleanText(reason, "reason", issues) || null;
     if (issues.length > 0) throw new InvalidInputError(issues);
     const entry = await repos.ledger.find(userId, id);
-    if (!entry || entry.type !== "expense") throw new NotFoundError("expense");
+    if (entry?.type !== "expense") throw new NotFoundError("expense");
     if (entry.voidedAt) return;
     if (entry.budgetId !== null) {
       const budget = await repos.budgets.find(userId, entry.budgetId);

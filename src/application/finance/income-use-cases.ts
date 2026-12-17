@@ -86,7 +86,7 @@ export function createIncomeUseCases(deps: FinanceDeps): IncomeUseCases {
       if (!targetBudgetId) issues.push({ field: "targetBudgetId", code: "required" });
       else {
         const target = await repos.budgets.find(userId, targetBudgetId);
-        if (!target || target.status !== "active") {
+        if (target?.status !== "active") {
           issues.push({ field: "targetBudgetId", code: "target_unavailable" });
         }
       }
