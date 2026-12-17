@@ -169,9 +169,7 @@ describe("finance constraints", () => {
 
   it("review_item rejects a zero amount and an unknown status", async () => {
     const { id: userId } = await createTestUser();
-    expect(await constraintOf(reviewRow(userId, { amount: "0" }))).toBe(
-      "review_item_amount_check",
-    );
+    expect(await constraintOf(reviewRow(userId, { amount: "0" }))).toBe("review_item_amount_check");
     expect(await constraintOf(reviewRow(userId, { status: "lost" }))).toBe(
       "review_item_status_check",
     );
