@@ -29,7 +29,12 @@ export type BudgetWithBalance = Budget & { available: Decimal };
 
 export interface BudgetUseCases {
   /** Every budget (active first) with its balance, plus the Unassigned percentage. */
-  list(userId: string): Promise<{ budgets: BudgetWithBalance[]; unassignedPct: Decimal }>;
+  list(userId: string): Promise<{
+    budgets: BudgetWithBalance[];
+    unassignedPct: Decimal;
+    /** What Sin asignar holds now. */
+    unassignedAvailable: Decimal;
+  }>;
   create(userId: string, draft: BudgetDraft): Promise<Budget>;
   update(userId: string, id: string, draft: BudgetDraft): Promise<Budget>;
   archive(userId: string, id: string): Promise<void>;
@@ -61,6 +66,7 @@ export function createBudgetUseCases(deps: FinanceDeps): BudgetUseCases {
       return {
         budgets: all.map((b) => ({ ...b, available: balances.get(b.id) ?? new Decimal(0) })),
         unassignedPct: unassignedPercentage(active),
+        unassignedAvailable: balances.get(null) ?? new Decimal(0),
       };
     },
 

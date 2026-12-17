@@ -4,13 +4,22 @@ import type { Budget } from "../../../domain/finance/budgets.ts";
 import type { FixedIncomePeriodRow } from "../../../domain/finance/fixed-income.ts";
 import type { Income } from "../../../domain/finance/income.ts";
 import type { BudgetMonth, LedgerEntry } from "../../../domain/finance/ledger.ts";
+import type { ReviewItem } from "../../../domain/finance/leftovers.ts";
 import type { SavingsGoal } from "../../../domain/finance/savings.ts";
 import type { BaseCurrency } from "../../../domain/money/money.ts";
 import type { IsoDate, Period } from "../../../domain/time/calendar.ts";
 import type { FinanceRepositories } from "../../../ports/finance-unit-of-work.ts";
 import type { LedgerFilter } from "../../../ports/repositories/ledger-repository.ts";
 import type { Db } from "../client.ts";
-import { budget, fixedIncomePeriod, income, ledgerEntry, savingsGoal } from "../schema/finance.ts";
+import {
+  budget,
+  fixedIncomePeriod,
+  income,
+  ledgerEntry,
+  monthClose,
+  reviewItem,
+  savingsGoal,
+} from "../schema/finance.ts";
 
 // The transaction object Drizzle passes to `db.transaction(tx => ...)`. It has the same
 // query API as `db`, so every repository below works on either one.
@@ -84,6 +93,17 @@ const toEntry = (row: EntryRow): LedgerEntry => ({
   note: row.note,
   voidedAt: row.voidedAt,
   voidReason: row.voidReason,
+});
+
+type ReviewRow = typeof reviewItem.$inferSelect;
+const toReviewItem = (row: ReviewRow): ReviewItem => ({
+  id: row.id,
+  budgetId: row.budgetId,
+  period: row.period as Period,
+  amount: new Decimal(row.amount),
+  status: row.status as ReviewItem["status"],
+  nextRemindOn: row.nextRemindOn as IsoDate | null,
+  resolvedAt: row.resolvedAt,
 });
 
 /** Adapters for every finance repository port, bound to one executor (pool or transaction). */
@@ -307,14 +327,16 @@ export function createDrizzleFinanceRepositories(db: Executor): FinanceRepositor
           .returning({ id: ledgerEntry.id });
         return changed.length;
       },
-      async balances(userId) {
+      async balances(userId, upTo) {
+        const conditions = [eq(ledgerEntry.userId, userId), notVoided];
+        if (upTo) conditions.push(lte(ledgerEntry.occurredOn, upTo));
         const rows = await db
           .select({
             budgetId: ledgerEntry.budgetId,
             total: sql<string>`sum(${ledgerEntry.amount})`,
           })
           .from(ledgerEntry)
-          .where(and(eq(ledgerEntry.userId, userId), notVoided))
+          .where(and(...conditions))
           .groupBy(ledgerEntry.budgetId);
         return new Map(rows.map((row) => [row.budgetId, dec(row.total)]));
       },
@@ -326,7 +348,9 @@ export function createDrizzleFinanceRepositories(db: Executor): FinanceRepositor
           .select({
             budgetId: ledgerEntry.budgetId,
             available: sql<string>`sum(${ledgerEntry.amount})`,
-            assigned: sql<string>`sum(${ledgerEntry.amount}) FILTER (WHERE ${inRange} AND ${ledgerEntry.type} IN ('allocation', 'transfer_in'))`,
+            // Transfers count both legs: money moved out lowers the source's assigned, so a
+            // move between budgets never inflates the month's total.
+            assigned: sql<string>`sum(${ledgerEntry.amount}) FILTER (WHERE ${inRange} AND ${ledgerEntry.type} IN ('allocation', 'transfer_in', 'transfer_out'))`,
             spent: sql<string>`-sum(${ledgerEntry.amount}) FILTER (WHERE ${inRange} AND ${ledgerEntry.type} = 'expense')`,
           })
           .from(ledgerEntry)
@@ -360,6 +384,11 @@ export function createDrizzleFinanceRepositories(db: Executor): FinanceRepositor
           .where(and(...conditions))
           .orderBy(desc(ledgerEntry.occurredOn), desc(ledgerEntry.id));
         return rows.map(toEntry);
+      },
+      async usersWithEntries() {
+        // selectDistinct = SELECT DISTINCT: one row per user, however many entries they have.
+        const rows = await db.selectDistinct({ userId: ledgerEntry.userId }).from(ledgerEntry);
+        return rows.map((row) => row.userId);
       },
       async hasAny(userId, budgetId) {
         const conditions = [eq(ledgerEntry.userId, userId)];
@@ -401,6 +430,108 @@ export function createDrizzleFinanceRepositories(db: Executor): FinanceRepositor
           .update(fixedIncomePeriod)
           .set({ incomeId })
           .where(and(eq(fixedIncomePeriod.userId, userId), eq(fixedIncomePeriod.period, period)));
+      },
+    },
+
+    reviewItems: {
+      async insertMany(userId, items) {
+        if (items.length === 0) return 0;
+        // The NULLS NOT DISTINCT unique key makes a repeated close a no-op, Sin asignar included.
+        const inserted = await db
+          .insert(reviewItem)
+          .values(
+            items.map((item) => ({
+              id: item.id,
+              userId,
+              budgetId: item.budgetId,
+              period: item.period,
+              amount: toNumeric(item.amount),
+              status: item.status,
+              nextRemindOn: item.nextRemindOn,
+              resolvedAt: item.resolvedAt,
+            })),
+          )
+          .onConflictDoNothing()
+          .returning({ id: reviewItem.id });
+        return inserted.length;
+      },
+      async find(userId, id) {
+        const [row] = await db
+          .select()
+          .from(reviewItem)
+          .where(and(eq(reviewItem.userId, userId), eq(reviewItem.id, id)));
+        return row ? toReviewItem(row) : null;
+      },
+      async listPending(userId) {
+        const rows = await db
+          .select()
+          .from(reviewItem)
+          .where(and(eq(reviewItem.userId, userId), eq(reviewItem.status, "pending")))
+          .orderBy(asc(reviewItem.period), asc(reviewItem.id));
+        return rows.map(toReviewItem);
+      },
+      async resolve(userId, id, status, at) {
+        // `status = 'pending'` in the WHERE makes this a compare-and-set: a second click (or a
+        // second tab) changes nothing and gets false back.
+        const changed = await db
+          .update(reviewItem)
+          .set({ status, resolvedAt: at })
+          .where(
+            and(
+              eq(reviewItem.userId, userId),
+              eq(reviewItem.id, id),
+              eq(reviewItem.status, "pending"),
+            ),
+          )
+          .returning({ id: reviewItem.id });
+        return changed.length > 0;
+      },
+      async snooze(userId, id, until) {
+        const changed = await db
+          .update(reviewItem)
+          .set({ nextRemindOn: until })
+          .where(
+            and(
+              eq(reviewItem.userId, userId),
+              eq(reviewItem.id, id),
+              eq(reviewItem.status, "pending"),
+            ),
+          )
+          .returning({ id: reviewItem.id });
+        return changed.length > 0;
+      },
+      async supersede(userId, ids) {
+        if (ids.length === 0) return;
+        await db
+          .update(reviewItem)
+          .set({ status: "superseded" })
+          .where(
+            and(
+              eq(reviewItem.userId, userId),
+              inArray(reviewItem.id, ids),
+              eq(reviewItem.status, "pending"),
+            ),
+          );
+      },
+    },
+
+    monthCloses: {
+      async insert(userId, period) {
+        const inserted = await db
+          .insert(monthClose)
+          .values({ userId, period })
+          .onConflictDoNothing()
+          .returning({ period: monthClose.period });
+        return inserted.length > 0;
+      },
+      async listRecent(userId, limit) {
+        const rows = await db
+          .select({ period: monthClose.period })
+          .from(monthClose)
+          .where(eq(monthClose.userId, userId))
+          .orderBy(desc(monthClose.period))
+          .limit(limit);
+        return rows.map((row) => row.period as Period);
       },
     },
   };

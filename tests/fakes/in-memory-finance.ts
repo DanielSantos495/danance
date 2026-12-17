@@ -3,6 +3,7 @@ import type { Budget } from "../../src/domain/finance/budgets.ts";
 import type { FixedIncomePeriodRow } from "../../src/domain/finance/fixed-income.ts";
 import type { Income } from "../../src/domain/finance/income.ts";
 import type { BudgetMonth, LedgerEntry } from "../../src/domain/finance/ledger.ts";
+import type { ReviewItem } from "../../src/domain/finance/leftovers.ts";
 import type { SavingsGoal } from "../../src/domain/finance/savings.ts";
 import type { Period } from "../../src/domain/time/calendar.ts";
 import type {
@@ -18,6 +19,8 @@ type State = {
   incomes: Owned<Income>[];
   ledger: Owned<LedgerEntry>[];
   periods: Owned<FixedIncomePeriodRow>[];
+  reviewItems: Owned<ReviewItem>[];
+  closes: { userId: string; period: Period }[];
 };
 
 // Strip the owner column before handing a row out, and copy it so callers can't mutate state.
@@ -36,7 +39,15 @@ const sum = (values: Decimal[]) => values.reduce((total, v) => total.plus(v), ne
  * each array is a complete snapshot (Decimals are immutable and can be shared).
  */
 export function createInMemoryFinance() {
-  let state: State = { budgets: [], goals: [], incomes: [], ledger: [], periods: [] };
+  let state: State = {
+    budgets: [],
+    goals: [],
+    incomes: [],
+    ledger: [],
+    periods: [],
+    reviewItems: [],
+    closes: [],
+  };
 
   const repos: FinanceRepositories = {
     budgets: {
@@ -161,10 +172,11 @@ export function createInMemoryFinance() {
       async voidByTransferGroup(userId, groupId, reason, at) {
         return voidWhere((e) => e.userId === userId && e.transferGroupId === groupId, reason, at);
       },
-      async balances(userId) {
+      async balances(userId, upTo) {
         const totals = new Map<string | null, Decimal>();
         for (const e of state.ledger) {
           if (e.userId !== userId || e.voidedAt) continue;
+          if (upTo && e.occurredOn > upTo) continue;
           totals.set(e.budgetId, (totals.get(e.budgetId) ?? new Decimal(0)).plus(e.amount));
         }
         return totals;
@@ -180,7 +192,7 @@ export function createInMemoryFinance() {
             available: sum(rows.map((e) => e.amount)),
             assigned: sum(
               inRange
-                .filter((e) => e.type === "allocation" || e.type === "transfer_in")
+                .filter((e) => ["allocation", "transfer_in", "transfer_out"].includes(e.type))
                 .map((e) => e.amount),
             ),
             spent: sum(inRange.filter((e) => e.type === "expense").map((e) => e.amount)).neg(),
@@ -206,6 +218,9 @@ export function createInMemoryFinance() {
           )
           .map(out);
       },
+      async usersWithEntries() {
+        return [...new Set(state.ledger.map((e) => e.userId))];
+      },
       async hasAny(userId, budgetId) {
         return state.ledger.some(
           (e) => e.userId === userId && (budgetId === undefined || e.budgetId === budgetId),
@@ -229,7 +244,72 @@ export function createInMemoryFinance() {
         );
       },
     },
+
+    reviewItems: {
+      async insertMany(userId, items) {
+        let inserted = 0;
+        for (const item of items) {
+          // Mirrors UNIQUE NULLS NOT DISTINCT (user_id, budget_id, period).
+          const exists = state.reviewItems.some(
+            (i) => i.userId === userId && i.budgetId === item.budgetId && i.period === item.period,
+          );
+          if (exists) continue;
+          state.reviewItems = [...state.reviewItems, { ...item, userId }];
+          inserted += 1;
+        }
+        return inserted;
+      },
+      async find(userId, id) {
+        const row = state.reviewItems.find((i) => i.userId === userId && i.id === id);
+        return row ? out(row) : null;
+      },
+      async listPending(userId) {
+        return state.reviewItems
+          .filter((i) => i.userId === userId && i.status === "pending")
+          .sort((a, b) => a.period.localeCompare(b.period) || (a.id < b.id ? -1 : 1))
+          .map(out);
+      },
+      async resolve(userId, id, status, at) {
+        return updatePending(userId, id, (i) => ({ ...i, status, resolvedAt: at }));
+      },
+      async snooze(userId, id, until) {
+        return updatePending(userId, id, (i) => ({ ...i, nextRemindOn: until }));
+      },
+      async supersede(userId, ids) {
+        for (const id of ids) updatePending(userId, id, (i) => ({ ...i, status: "superseded" }));
+      },
+    },
+
+    monthCloses: {
+      async insert(userId, period) {
+        if (state.closes.some((c) => c.userId === userId && c.period === period)) return false;
+        state.closes = [...state.closes, { userId, period }];
+        return true;
+      },
+      async listRecent(userId, limit) {
+        return state.closes
+          .filter((c) => c.userId === userId)
+          .map((c) => c.period)
+          .sort((a, b) => b.localeCompare(a))
+          .slice(0, limit);
+      },
+    },
   };
+
+  // Replaces the pending item `id` with `change(item)`; false when there was none to change.
+  function updatePending(
+    userId: string,
+    id: string,
+    change: (item: Owned<ReviewItem>) => Owned<ReviewItem>,
+  ): boolean {
+    let changed = false;
+    state.reviewItems = state.reviewItems.map((i) => {
+      if (i.userId !== userId || i.id !== id || i.status !== "pending") return i;
+      changed = true;
+      return change(i);
+    });
+    return changed;
+  }
 
   function voidWhere(match: (e: Owned<LedgerEntry>) => boolean, reason: string | null, at: Date) {
     let changed = 0;
@@ -255,6 +335,8 @@ export function createInMemoryFinance() {
           incomes: [...state.incomes],
           ledger: [...state.ledger],
           periods: [...state.periods],
+          reviewItems: [...state.reviewItems],
+          closes: [...state.closes],
         };
         try {
           return await work(repos);

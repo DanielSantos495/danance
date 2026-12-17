@@ -5,12 +5,13 @@ import { createTestUser } from "../../../../tests/integration/users.ts";
 import type { Budget } from "../../../domain/finance/budgets.ts";
 import type { Income } from "../../../domain/finance/income.ts";
 import type { LedgerEntry } from "../../../domain/finance/ledger.ts";
+import type { ReviewItem } from "../../../domain/finance/leftovers.ts";
 import type { IsoDate, Period } from "../../../domain/time/calendar.ts";
 import { newId } from "../id.ts";
 import { createDrizzleFinanceUnitOfWork } from "./drizzle-finance-unit-of-work.ts";
 
 const uow = createDrizzleFinanceUnitOfWork(testDb());
-const { budgets, incomes, ledger, goals, fixedIncomePeriods } = uow.read;
+const { budgets, incomes, ledger, goals, fixedIncomePeriods, reviewItems, monthCloses } = uow.read;
 
 beforeEach(resetDb);
 
@@ -58,6 +59,19 @@ function anIncome(overrides: Partial<Income> = {}): Income {
     note: "",
     voidedAt: null,
     voidReason: null,
+    ...overrides,
+  };
+}
+
+function anItem(overrides: Partial<ReviewItem> = {}): ReviewItem {
+  return {
+    id: newId(),
+    budgetId: null,
+    period: "2026-11" as Period,
+    amount: new Decimal(250_000),
+    status: "pending",
+    nextRemindOn: null,
+    resolvedAt: null,
     ...overrides,
   };
 }
@@ -145,7 +159,7 @@ describe("finance repositories", () => {
     expect(balances.get(null)?.toFixed()).toBe("5");
   });
 
-  it("monthTotals respects the period range", async () => {
+  it("monthTotals respects the period range and nets transfers", async () => {
     const { id: u } = await createTestUser();
     const budget = aBudget();
     await budgets.insert(u, budget);
@@ -160,6 +174,12 @@ describe("finance repositories", () => {
       }),
       anEntry({
         budgetId: budget.id,
+        type: "transfer_out",
+        amount: new Decimal(-30),
+        occurredOn: day("2026-12-03"),
+      }),
+      anEntry({
+        budgetId: budget.id,
         type: "expense",
         amount: new Decimal(-40),
         occurredOn: day("2026-12-31"),
@@ -167,8 +187,9 @@ describe("finance repositories", () => {
     ]);
     const [row] = await ledger.monthTotals(u, day("2026-12-01"), day("2026-12-31"));
     expect(row?.budgetId).toBe(budget.id);
-    expect(row?.available.toFixed()).toBe("470");
-    expect(row?.assigned.toFixed()).toBe("210");
+    expect(row?.available.toFixed()).toBe("440");
+    // Money moved out this month lowers assigned: 200 + 10 in − 30 out.
+    expect(row?.assigned.toFixed()).toBe("180");
     expect(row?.spent.toFixed()).toBe("40");
   });
 
@@ -214,5 +235,74 @@ describe("finance repositories", () => {
     const results = await Promise.all([addSixty(), addSixty()]);
     expect(results.filter(Boolean)).toHaveLength(1);
     expect(await budgets.listActive(u)).toHaveLength(1);
+  });
+
+  it("balances up to a date ignores later entries", async () => {
+    const { id: u } = await createTestUser();
+    await ledger.append(u, [
+      anEntry({ amount: new Decimal(100), occurredOn: day("2026-11-30") }),
+      anEntry({ amount: new Decimal(40), occurredOn: day("2026-12-01") }),
+    ]);
+    expect((await ledger.balances(u, day("2026-11-30"))).get(null)?.toFixed()).toBe("100");
+    expect((await ledger.balances(u)).get(null)?.toFixed()).toBe("140");
+  });
+
+  it("lists the users with ledger entries", async () => {
+    const { id: a } = await createTestUser();
+    await createTestUser();
+    await ledger.append(a, [anEntry()]);
+    expect(await ledger.usersWithEntries()).toEqual([a]);
+  });
+
+  it("insertMany skips existing items", async () => {
+    const { id: u } = await createTestUser();
+    expect(await reviewItems.insertMany(u, [anItem()])).toBe(1);
+    // Same user, budget (Sin asignar) and period: the unique constraint makes it a no-op.
+    expect(
+      await reviewItems.insertMany(u, [anItem(), anItem({ period: "2026-12" as Period })]),
+    ).toBe(1);
+    expect((await reviewItems.listPending(u)).map((i) => i.period)).toEqual(["2026-11", "2026-12"]);
+  });
+
+  it("resolve changes a pending item once", async () => {
+    const { id: u } = await createTestUser();
+    const item = anItem();
+    await reviewItems.insertMany(u, [item]);
+    const at = new Date("2026-12-05T15:00:00Z");
+    expect(await reviewItems.resolve(u, item.id, "kept", at)).toBe(true);
+    expect(await reviewItems.resolve(u, item.id, "moved", at)).toBe(false);
+    expect(await reviewItems.find(u, item.id)).toMatchObject({ status: "kept", resolvedAt: at });
+    expect(await reviewItems.listPending(u)).toEqual([]);
+  });
+
+  it("snoozes and supersedes review items", async () => {
+    const { id: u } = await createTestUser();
+    const [a, b] = [anItem(), anItem({ period: "2026-10" as Period })];
+    await reviewItems.insertMany(u, [a, b]);
+    expect(await reviewItems.snooze(u, a.id, day("2026-12-19"))).toBe(true);
+    await reviewItems.supersede(u, [b.id]);
+    expect(await reviewItems.find(u, a.id)).toMatchObject({ nextRemindOn: "2026-12-19" });
+    expect(await reviewItems.find(u, b.id)).toMatchObject({ status: "superseded" });
+    expect((await reviewItems.listPending(u)).map((i) => i.id)).toEqual([a.id]);
+  });
+
+  it("isolates review items and month closes by user", async () => {
+    const { id: a } = await createTestUser();
+    const { id: b } = await createTestUser();
+    const item = anItem();
+    await reviewItems.insertMany(a, [item]);
+    await monthCloses.insert(a, "2026-11" as Period);
+    expect(await reviewItems.find(b, item.id)).toBeNull();
+    expect(await reviewItems.resolve(b, item.id, "kept", new Date())).toBe(false);
+    expect(await monthCloses.listRecent(b, 6)).toEqual([]);
+  });
+
+  it("listRecent returns the newest closes first", async () => {
+    const { id: u } = await createTestUser();
+    for (const p of ["2026-09", "2026-11", "2026-10"]) {
+      await monthCloses.insert(u, p as Period);
+    }
+    expect(await monthCloses.insert(u, "2026-11" as Period)).toBe(false);
+    expect(await monthCloses.listRecent(u, 2)).toEqual(["2026-11", "2026-10"]);
   });
 });

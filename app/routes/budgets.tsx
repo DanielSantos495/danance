@@ -3,30 +3,51 @@ import { data, Form, useNavigation } from "react-router";
 import { z } from "zod";
 import { getContainer } from "@/composition/container";
 import { BUDGET_KINDS } from "@/domain/finance/budgets";
+import { periodOf } from "@/domain/time/calendar";
 import { FormAlert } from "~/components/finance/form-alert";
 import { Money } from "~/components/finance/money";
+import { TransferForm } from "~/components/finance/transfer-form";
+import { VoidForm } from "~/components/finance/void-form";
 import { Field, Section, selectClass } from "~/components/form-layout";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { es } from "~/i18n/es";
-import { type FinanceActionResult, formFailure, runFinanceIntent } from "~/lib/finance.server";
+import {
+  type FinanceActionResult,
+  financeContext,
+  formFailure,
+  runFinanceIntent,
+} from "~/lib/finance.server";
 import { formatPercent } from "~/lib/format-percent";
 import { parseBudgetForm, parsePercentageInput } from "~/lib/forms/budget-form";
+import { parseTransferForm } from "~/lib/forms/transfer-form";
 import { requireUser } from "~/lib/session.server";
+import { useResetKey } from "~/lib/use-reset-key";
 import type { Route } from "./+types/budgets";
 
 export const meta = () => [{ title: es.meta.budgets }];
 
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireUser(request);
-  const { budgets, settings } = getContainer();
-  const [{ budgets: list, unassignedPct }, current] = await Promise.all([
-    budgets.list(user.id),
-    settings.getSettings(user.id),
-  ]);
+  const { budgets, transfers } = getContainer();
+  const { currency, today } = await financeContext(user.id);
+  const [{ budgets: list, unassignedPct, unassignedAvailable }, monthTransfers] = await Promise.all(
+    [budgets.list(user.id), transfers.listMonth(user.id, periodOf(today))],
+  );
   return {
-    currency: current.baseCurrency,
+    currency,
+    today,
     unassignedPct: unassignedPct.toFixed(2),
+    unassignedAvailable: unassignedAvailable.toFixed(),
+    transfers: monthTransfers.map((t) => ({
+      id: t.id,
+      from: t.from,
+      to: t.to,
+      amount: t.amount.toFixed(),
+      occurredOn: t.occurredOn,
+      note: t.note,
+      voided: t.voidedAt !== null,
+    })),
     // Decimals become strings at the edge: they can't be serialized, and strings stay exact.
     budgets: list.map((b) => ({
       id: b.id,
@@ -45,6 +66,12 @@ const intentSchema = z.discriminatedUnion("intent", [
   z.object({ intent: z.literal("update"), id: z.uuid() }),
   z.object({ intent: z.literal("archive"), id: z.uuid() }),
   z.object({ intent: z.literal("unarchive"), id: z.uuid() }),
+  z.object({ intent: z.literal("transfer") }),
+  z.object({
+    intent: z.literal("void-transfer"),
+    groupId: z.uuid(),
+    reason: z.string().optional(),
+  }),
 ]);
 
 export async function action({ request }: Route.ActionArgs) {
@@ -52,8 +79,27 @@ export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
   const parsed = intentSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) throw data("Invalid request", { status: 400 });
-  const { budgets } = getContainer();
+  const { budgets, transfers } = getContainer();
   const intent = parsed.data;
+
+  if (intent.intent === "transfer") {
+    const input = parseTransferForm(form);
+    if (!input.ok) return formFailure("transfer", input.errors);
+    // Redirect (PRG) so useResetKey empties the form for the next move.
+    return runFinanceIntent(
+      "transfer",
+      () => transfers.transfer(user.id, input.value),
+      undefined,
+      "/presupuestos",
+    );
+  }
+  if (intent.intent === "void-transfer") {
+    return runFinanceIntent(
+      "void-transfer",
+      () => transfers.void(user.id, intent.groupId, intent.reason ?? null),
+      intent.groupId,
+    );
+  }
 
   if (intent.intent === "archive") {
     return runFinanceIntent("archive", () => budgets.archive(user.id, intent.id), intent.id);
@@ -145,7 +191,8 @@ function BudgetFields({
 }
 
 export default function Budgets({ loaderData, actionData }: Route.ComponentProps) {
-  const { budgets, currency, unassignedPct } = loaderData;
+  const { budgets, currency, today, unassignedPct, unassignedAvailable, transfers } = loaderData;
+  const resetKey = useResetKey();
   const result = actionData as FinanceActionResult | undefined;
   const navigation = useNavigation();
   const busy = navigation.state !== "idle";
@@ -154,6 +201,9 @@ export default function Budgets({ loaderData, actionData }: Route.ComponentProps
       ? (result.errors ?? {})
       : {};
   const active = budgets.filter((b) => b.status === "active");
+  // Transfers keep the names of archived budgets too, so the history stays readable.
+  const nameOf = (id: string | null) =>
+    id === null ? es.finance.unassigned : (budgets.find((b) => b.id === id)?.name ?? "—");
   const archived = budgets.filter((b) => b.status === "archived");
 
   // Live preview of "Sin asignar" while typing the new budget's percentage (client only;
@@ -233,6 +283,51 @@ export default function Budgets({ loaderData, actionData }: Route.ComponentProps
             );
           })}
         </ul>
+      </Section>
+
+      <Section id="move-money" title={es.finance.transfers.title}>
+        <p className="text-sm text-muted-foreground">{es.finance.transfers.description}</p>
+        <TransferForm
+          key={resetKey}
+          budgets={active}
+          unassignedAvailable={unassignedAvailable}
+          currency={currency}
+          today={today}
+          errors={errorsFor("transfer")}
+          busy={busy}
+        />
+        <div className="flex flex-col gap-2">
+          <h3 className="text-sm font-medium">{es.finance.transfers.monthTitle}</h3>
+          {transfers.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{es.finance.transfers.none}</p>
+          ) : (
+            <ul className="flex flex-col divide-y text-sm">
+              {transfers.map((t) => (
+                <li key={t.id} className="flex flex-col gap-1 py-2">
+                  <div
+                    className={
+                      t.voided
+                        ? "flex justify-between gap-2 text-muted-foreground line-through"
+                        : "flex justify-between gap-2"
+                    }
+                  >
+                    <span>
+                      {t.occurredOn} · {nameOf(t.from)} → {nameOf(t.to)}
+                      {t.note ? ` · ${t.note}` : ""}
+                    </span>
+                    <Money amount={t.amount} currency={currency} />
+                  </div>
+                  <FormAlert message={errorsFor("void-transfer", t.id).form} />
+                  {t.voided ? (
+                    <span className="text-xs text-muted-foreground">{es.finance.voided}</span>
+                  ) : (
+                    <VoidForm intent="void-transfer" idName="groupId" id={t.id} />
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </Section>
 
       <Section id="new-budget" title={es.finance.budgets.newTitle}>

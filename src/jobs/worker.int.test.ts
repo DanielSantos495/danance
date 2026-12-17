@@ -1,7 +1,7 @@
 import { PgBoss } from "pg-boss";
 import { afterEach, describe, expect, it } from "vitest";
 import { TEST_DATABASE_URL } from "../../tests/integration/env.ts";
-import { FIXED_INCOME_QUEUE, startWorker } from "./worker.ts";
+import { FIXED_INCOME_QUEUE, MONTH_CLOSE_QUEUE, startWorker } from "./worker.ts";
 
 const silent = { info: () => {}, error: () => {} };
 let cleanup: (() => Promise<void>)[] = [];
@@ -20,14 +20,18 @@ async function waitFor(check: () => boolean, timeoutMs = 10_000) {
 }
 
 describe("worker", () => {
-  it("schedules income.fixed and runs its handler", async () => {
+  it("schedules both queues and runs their handlers", async () => {
     let calls = 0;
+    let closes = 0;
     const worker = await startWorker({
       databaseUrl: TEST_DATABASE_URL,
       logger: silent,
       handlers: {
         fixedIncome: async () => {
           calls += 1;
+        },
+        monthClose: async () => {
+          closes += 1;
         },
       },
       pollingIntervalSeconds: 0.5,
@@ -42,8 +46,12 @@ describe("worker", () => {
 
     const schedules = await inspector.getSchedules(FIXED_INCOME_QUEUE);
     expect(schedules.map((s) => s.cron)).toEqual(["5 * * * *"]);
+    expect((await inspector.getSchedules(MONTH_CLOSE_QUEUE)).map((s) => s.cron)).toEqual([
+      "35 * * * *",
+    ]);
     await inspector.send(FIXED_INCOME_QUEUE);
-    await waitFor(() => calls > 0);
-    expect(calls).toBe(1);
+    await inspector.send(MONTH_CLOSE_QUEUE);
+    await waitFor(() => calls > 0 && closes > 0);
+    expect([calls, closes]).toEqual([1, 1]);
   });
 });

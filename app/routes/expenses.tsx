@@ -5,6 +5,7 @@ import { type Period, parsePeriod, periodOf } from "@/domain/time/calendar";
 import { FormAlert } from "~/components/finance/form-alert";
 import { Money } from "~/components/finance/money";
 import { MonthPicker, periodLabel } from "~/components/finance/month-picker";
+import { UnrecordedLine } from "~/components/finance/unrecorded-line";
 import { VoidForm } from "~/components/finance/void-form";
 import { Field, Section, selectClass } from "~/components/form-layout";
 import { Button } from "~/components/ui/button";
@@ -32,7 +33,7 @@ const UNASSIGNED_PARAM = "sin-asignar";
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireUser(request);
   const url = new URL(request.url);
-  const { expenses, budgets } = getContainer();
+  const { expenses, budgets, leftovers } = getContainer();
   const ctx = await financeContext(user.id);
   const current = periodOf(ctx.today);
   const asked = parsePeriod(url.searchParams.get("mes") ?? "");
@@ -46,7 +47,11 @@ export async function loader({ request }: Route.LoaderArgs) {
       : all.some((b) => b.id === filterParam)
         ? filterParam
         : undefined;
-  const month = await expenses.listMonth(user.id, period, filter);
+  const [month, adjustments, average] = await Promise.all([
+    expenses.listMonth(user.id, period, filter),
+    leftovers.listAdjustments(user.id, period),
+    leftovers.unrecordedMonthlyAverage(user.id),
+  ]);
   const nameOf = (id: string | null) =>
     id === null ? es.finance.unassigned : (all.find((b) => b.id === id)?.name ?? "");
   const list = month.expenses.map((e) => ({
@@ -77,6 +82,16 @@ export async function loader({ request }: Route.LoaderArgs) {
       .filter((b) => b.status === "active" && b.kind === "spending")
       .map((b) => ({ id: b.id, name: b.name })),
     correcting: correcting ?? null,
+    // Unrecorded adjustments: leftovers the user admitted were spent without a record.
+    unrecorded: adjustments.map((a) => ({
+      id: a.id,
+      amount: a.amount.neg().toFixed(),
+      occurredOn: a.occurredOn,
+      budgetName: nameOf(a.budgetId),
+      note: a.note,
+      voided: a.voidedAt !== null,
+    })),
+    unrecordedAverage: average?.toFixed() ?? null,
   };
 }
 
@@ -84,6 +99,11 @@ const intentSchema = z.discriminatedUnion("intent", [
   z.object({ intent: z.literal("record") }),
   z.object({ intent: z.literal("correct"), id: z.uuid() }),
   z.object({ intent: z.literal("void"), id: z.uuid(), reason: z.string().optional() }),
+  z.object({
+    intent: z.literal("void-adjustment"),
+    id: z.uuid(),
+    reason: z.string().optional(),
+  }),
 ]);
 
 export async function action({ request }: Route.ActionArgs) {
@@ -92,7 +112,7 @@ export async function action({ request }: Route.ActionArgs) {
   const url = new URL(request.url);
   const parsed = intentSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) throw data("Invalid request", { status: 400 });
-  const { expenses } = getContainer();
+  const { expenses, leftovers } = getContainer();
   const intent = parsed.data;
   // Back to the same month and filter, without the ?corregir= prefill.
   const keep = new URLSearchParams();
@@ -102,6 +122,13 @@ export async function action({ request }: Route.ActionArgs) {
   }
   const back = `/gastos${keep.size > 0 ? `?${keep}` : ""}`;
 
+  if (intent.intent === "void-adjustment") {
+    return runFinanceIntent(
+      "void-adjustment",
+      () => leftovers.voidAdjustment(user.id, intent.id, intent.reason ?? null),
+      intent.id,
+    );
+  }
   if (intent.intent === "void") {
     return runFinanceIntent(
       "void",
@@ -123,8 +150,19 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 export default function Expenses({ loaderData, actionData }: Route.ComponentProps) {
-  const { expenses, totals, budgets, currency, today, period, current, correcting, filterParam } =
-    loaderData;
+  const {
+    expenses,
+    totals,
+    budgets,
+    currency,
+    today,
+    period,
+    current,
+    correcting,
+    filterParam,
+    unrecorded,
+    unrecordedAverage,
+  } = loaderData;
   const result = actionData as FinanceActionResult | undefined;
   const busy = useNavigation().state !== "idle";
   const resetKey = useResetKey();
@@ -132,8 +170,8 @@ export default function Expenses({ loaderData, actionData }: Route.ComponentProp
     result && !result.ok && (result.intent === "record" || result.intent === "correct")
       ? (result.errors ?? {})
       : {};
-  const voidErrors = (id: string) =>
-    result && !result.ok && result.intent === "void" && result.target === id
+  const voidErrors = (id: string, intent = "void") =>
+    result && !result.ok && result.intent === intent && result.target === id
       ? (result.errors ?? {})
       : {};
   const invalid = (name: string) => (formErrors[name] ? true : undefined);
@@ -147,6 +185,7 @@ export default function Expenses({ loaderData, actionData }: Route.ComponentProp
           {es.finance.expenses.title}
         </h1>
         <p className="text-sm text-muted-foreground">{es.finance.expenses.description}</p>
+        <UnrecordedLine average={unrecordedAverage} currency={currency} />
       </header>
 
       <Section
@@ -312,6 +351,39 @@ export default function Expenses({ loaderData, actionData }: Route.ComponentProp
           </div>
         )}
       </Section>
+
+      {unrecorded.length > 0 && (
+        <Section id="unrecorded" title={es.finance.expenses.unrecordedTitle}>
+          <p className="text-sm text-muted-foreground">
+            {es.finance.expenses.unrecordedDescription}
+          </p>
+          <ul className="flex flex-col divide-y text-sm">
+            {unrecorded.map((a) => (
+              <li key={a.id} className="flex flex-col gap-1 py-2">
+                <div
+                  className={
+                    a.voided
+                      ? "flex justify-between gap-2 text-muted-foreground line-through"
+                      : "flex justify-between gap-2"
+                  }
+                >
+                  <span>
+                    {a.occurredOn} · {a.budgetName}
+                    {a.note ? ` · ${a.note}` : ""}
+                  </span>
+                  <Money amount={a.amount} currency={currency} />
+                </div>
+                <FormAlert message={voidErrors(a.id, "void-adjustment").form} />
+                {a.voided ? (
+                  <span className="text-xs text-muted-foreground">{es.finance.voided}</span>
+                ) : (
+                  <VoidForm intent="void-adjustment" idName="id" id={a.id} />
+                )}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
     </div>
   );
 }

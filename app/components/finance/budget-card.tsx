@@ -12,6 +12,10 @@ export type BudgetCardData = {
   spent: string;
   /** Spent over assigned, as an integer; null when nothing was assigned this month. */
   spentPct: number | null;
+  /** The part of `available` carried from earlier months ("0" when none). */
+  leftover: string;
+  /** The month the leftover comes from, as a name: "noviembre". */
+  leftoverMonth: string;
 };
 
 /** A spending budget (or Sin asignar): what is left, and how much of the month's money went. */
@@ -40,6 +44,11 @@ export function BudgetCard({
           </span>
         )}
       </div>
+      {budget.leftover !== "0" && (
+        <p className="text-xs font-medium text-primary">
+          {es.dashboard.leftover.tag(formatMoney(budget.leftover, currency), budget.leftoverMonth)}
+        </p>
+      )}
       <ProgressBar
         value={budget.spentPct ?? 0}
         tone={over ? "danger" : "default"}

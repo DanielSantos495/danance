@@ -6,6 +6,12 @@ export const FIXED_INCOME_QUEUE = "income.fixed";
 // local 06:00 falls inside some UTC hour, so an hourly run reaches all timezones.
 export const FIXED_INCOME_CRON = "5 * * * *";
 
+/** Queue of the hourly month-close job (spec §6.3, §7.5). */
+export const MONTH_CLOSE_QUEUE = "month.close";
+// Minute 35, half an hour away from income.fixed, so the two jobs never compete. Hourly
+// for the same reason: some timezone's month starts in every UTC hour.
+export const MONTH_CLOSE_CRON = "35 * * * *";
+
 /** The two log levels the worker uses; pino's logger fits this shape. */
 export type JobLogger = {
   info(fields: object, message: string): void;
@@ -15,7 +21,7 @@ export type JobLogger = {
 export type WorkerOptions = {
   databaseUrl: string;
   logger: JobLogger;
-  handlers: { fixedIncome: () => Promise<void> };
+  handlers: { fixedIncome: () => Promise<void>; monthClose: () => Promise<void> };
   /** How often idle workers poll for jobs; tests lower it to run faster. */
   pollingIntervalSeconds?: number;
 };
@@ -34,15 +40,21 @@ export async function startWorker(options: WorkerOptions): Promise<{ stop(): Pro
   await boss.start();
 
   // createQueue and schedule are upserts: safe to run on every boot, by every replica.
-  await boss.createQueue(FIXED_INCOME_QUEUE);
-  await boss.schedule(FIXED_INCOME_QUEUE, FIXED_INCOME_CRON, null, { tz: "UTC" });
-  await boss.work(
-    FIXED_INCOME_QUEUE,
-    { pollingIntervalSeconds: options.pollingIntervalSeconds ?? 2 },
-    // A thrown error marks the job failed; pg-boss retries it with its default policy.
-    async () => options.handlers.fixedIncome(),
-  );
-  logger.info({ queues: [FIXED_INCOME_QUEUE] }, "worker started");
+  const jobs = [
+    { queue: FIXED_INCOME_QUEUE, cron: FIXED_INCOME_CRON, run: options.handlers.fixedIncome },
+    { queue: MONTH_CLOSE_QUEUE, cron: MONTH_CLOSE_CRON, run: options.handlers.monthClose },
+  ];
+  for (const job of jobs) {
+    await boss.createQueue(job.queue);
+    await boss.schedule(job.queue, job.cron, null, { tz: "UTC" });
+    await boss.work(
+      job.queue,
+      { pollingIntervalSeconds: options.pollingIntervalSeconds ?? 2 },
+      // A thrown error marks the job failed; pg-boss retries it with its default policy.
+      async () => job.run(),
+    );
+  }
+  logger.info({ queues: jobs.map((job) => job.queue) }, "worker started");
 
   return {
     async stop() {
