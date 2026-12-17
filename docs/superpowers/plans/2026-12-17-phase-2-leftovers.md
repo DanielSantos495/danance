@@ -1,6 +1,6 @@
 # danance Phase 2 — Leftovers Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Money left over in a budget at the end of the month stays visible and gets a decision. On the 1st, each spending budget and Sin asignar with a carried positive balance gets a review card: move it, keep it, or admit "me lo gasté sin registrar". The user can also move money between budgets at any time and see how much slips away unrecorded each month.
 
@@ -147,7 +147,7 @@ tests/e2e/{leftovers.spec.ts,support/close-month.ts}
     `kind: null` means Sin asignar.
   - `transferLegs(input)` returns `[out, in]`, a `transfer_out` and a `transfer_in` row. Its input is `{ groupId, outId, inId, from, to, amount, currency, occurredOn, note }`.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `carriedLeftover is never negative`
   - `leftoverTag is capped by the current balance`. Cases: carried 250.000 with available 100.000 gives 100.000; with available −5 it gives 0.
   - `planClose creates items only for positive carried balances`
@@ -157,10 +157,10 @@ tests/e2e/{leftovers.spec.ts,support/close-month.ts}
   - `unrecordedAverage rounds to the minor unit`: COP 100.001 / 2 = 50.001.
   - `validateTransfer rejects a pot as source, the same budget, and more than available`
   - `transfer legs net to zero`: a fast-check property over amounts from 1 to `MAX_AMOUNT`.
-- [ ] **Step 2: Run** `pnpm vitest run src/domain/finance`. Expected: FAIL, because the modules don't exist yet.
-- [ ] **Step 3: Implement** both modules as pure functions, with no I/O and no `Date.now()`.
-- [ ] **Step 4: Run** the same tests. Expected: PASS.
-- [ ] **Step 5: Checkpoint.** `feat(domain): add leftover review and transfer rules`
+- [x] **Step 2: Run** `pnpm vitest run src/domain/finance`. Expected: FAIL, because the modules don't exist yet.
+- [x] **Step 3: Implement** both modules as pure functions, with no I/O and no `Date.now()`.
+- [x] **Step 4: Run** the same tests. Expected: PASS.
+- [x] **Step 5: Checkpoint.** `feat(domain): add leftover review and transfer rules`
 
 ### Task 2: Schema for review items and month closes
 
@@ -186,15 +186,15 @@ tests/e2e/{leftovers.spec.ts,support/close-month.ts}
   - Index `(user_id, status)`.
 - `month_close`. Columns: `user_id`, `period` (same format check), `created_at`, with PK `(user_id, period)`.
 
-- [ ] **Step 1: Write the failing integration tests:**
+- [x] **Step 1: Write the failing integration tests:**
   - `review_item is unique per period for Unassigned too`: a second `budget_id NULL` row for the same user and period violates the unique constraint.
   - `review_item rejects another user's budget`: the composite FK.
   - `review_item rejects a zero amount and an unknown status`
   - `month_close has one row per user and period`
-- [ ] **Step 2: Run** `pnpm test:integration -- finance-constraints`. Expected: FAIL.
-- [ ] **Step 3: Implement** the schema, then generate migration 0004. The generated unique constraint must say `NULLS NOT DISTINCT`.
-- [ ] **Step 4: Run** `pnpm test:integration`. Expected: PASS, and the Phase 1 tests stay green.
-- [ ] **Step 5: Checkpoint.** `feat(db): add review item and month close tables`
+- [x] **Step 2: Run** `pnpm test:integration -- finance-constraints`. Expected: FAIL.
+- [x] **Step 3: Implement** the schema, then generate migration 0004. The generated unique constraint must say `NULLS NOT DISTINCT`.
+- [x] **Step 4: Run** `pnpm test:integration`. Expected: PASS, and the Phase 1 tests stay green.
+- [x] **Step 5: Checkpoint.** `feat(db): add review item and month close tables`
 
 ### Task 3: Repositories and fakes
 
@@ -222,17 +222,17 @@ tests/e2e/{leftovers.spec.ts,support/close-month.ts}
   - `balances(userId, upTo?: IsoDate)`. With `upTo`, it sums only rows where `occurred_on ≤ upTo`.
   - New `usersWithEntries(): Promise<string[]>`. These are the user ids with at least one ledger row, and the close job iterates over them.
 
-- [ ] **Step 1: Write the failing integration tests:**
+- [x] **Step 1: Write the failing integration tests:**
   - `balances up to a date ignores later entries`
   - `resolve changes a pending item once`: the second call returns false.
   - `insertMany skips existing items`
   - `listRecent returns the newest closes first`
 
   Then mirror each one on the in-memory fake, in the same file pattern Phase 1 used.
-- [ ] **Step 2: Run** `pnpm test:integration -- finance-repositories`. Expected: FAIL.
-- [ ] **Step 3: Implement** the ports, the Drizzle adapters and the fakes.
-- [ ] **Step 4: Run** `pnpm test:integration`, `pnpm deps:check` and `pnpm typecheck`. Expected: all green.
-- [ ] **Step 5: Checkpoint.** `feat(finance): add review item and month close repositories`
+- [x] **Step 2: Run** `pnpm test:integration -- finance-repositories`. Expected: FAIL.
+- [x] **Step 3: Implement** the ports, the Drizzle adapters and the fakes.
+- [x] **Step 4: Run** `pnpm test:integration`, `pnpm deps:check` and `pnpm typecheck`. Expected: all green.
+- [x] **Step 5: Checkpoint.** `feat(finance): add review item and month close repositories`
 
 ### Task 4: Transfers
 
@@ -250,7 +250,7 @@ tests/e2e/{leftovers.spec.ts,support/close-month.ts}
     - `void(userId, groupId, reason: string | null): Promise<void>`. It refuses with `InvalidInputError([{ field: "form", code: "pot_negative" }])` when the destination pot would go below 0, and with `ArchivedBudgetError` when an archived budget is touched.
     - `listMonth(userId, period)` returns `{ id: groupId; from; to; amount; occurredOn; note; voidedAt }[]`. Only groups made of `transfer_out` and `transfer_in` are listed; pot withdrawals keep their own list.
 
-- [ ] **Step 1: Write the failing tests** (fakes and a fixed clock):
+- [x] **Step 1: Write the failing tests** (fakes and a fixed clock):
   - `moves money from a spending budget to Sin asignar`
   - `refuses more than the source has`
   - `refuses a pot as source`
@@ -259,10 +259,10 @@ tests/e2e/{leftovers.spec.ts,support/close-month.ts}
   - `void removes both legs`
   - `refuses to void a transfer that would leave a pot negative`
   - `refuses to void a transfer touching an archived budget`
-- [ ] **Step 2: Run** `pnpm vitest run src/application/finance/transfer-use-cases.test.ts`. Expected: FAIL.
-- [ ] **Step 3: Implement** it. Validation reads `available(source)` inside the same `write`, under the per-user lock.
-- [ ] **Step 4: Run** `pnpm test:unit` and `pnpm typecheck`. Expected: PASS.
-- [ ] **Step 5: Checkpoint.** `feat(finance): transfer money between budgets`
+- [x] **Step 2: Run** `pnpm vitest run src/application/finance/transfer-use-cases.test.ts`. Expected: FAIL.
+- [x] **Step 3: Implement** it. Validation reads `available(source)` inside the same `write`, under the per-user lock.
+- [x] **Step 4: Run** `pnpm test:unit` and `pnpm typecheck`. Expected: PASS.
+- [x] **Step 5: Checkpoint.** `feat(finance): transfer money between budgets`
 
 ### Task 5: Month close and leftover review
 
@@ -289,7 +289,7 @@ tests/e2e/{leftovers.spec.ts,support/close-month.ts}
   - `unrecordedMonthlyAverage(userId): Promise<Decimal | null>`, using decision 11.
 - Any action on an item that is not `pending` throws `InvalidInputError([{ field: "form", code: "already_resolved" }])`.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `closes the previous month once per user`
   - `closing twice creates items once`
   - `creates no items for pots or negative balances`
@@ -306,10 +306,10 @@ tests/e2e/{leftovers.spec.ts,support/close-month.ts}
   - `snooze hides the item for the setting's days`
   - `refuses a second action on a resolved item`
   - `averages unrecorded adjustments over closed months`
-- [ ] **Step 2: Run** `pnpm vitest run src/application/finance/leftover-use-cases.test.ts`. Expected: FAIL.
-- [ ] **Step 3: Implement** it.
-- [ ] **Step 4: Run** `pnpm test:unit` and `pnpm typecheck`. Expected: PASS.
-- [ ] **Step 5: Checkpoint.** `feat(finance): close months and review leftovers`
+- [x] **Step 2: Run** `pnpm vitest run src/application/finance/leftover-use-cases.test.ts`. Expected: FAIL.
+- [x] **Step 3: Implement** it.
+- [x] **Step 4: Run** `pnpm test:unit` and `pnpm typecheck`. Expected: PASS.
+- [x] **Step 5: Checkpoint.** `feat(finance): close months and review leftovers`
 
 ### Task 6: The `month.close` job and the dashboard read model
 
@@ -330,15 +330,15 @@ tests/e2e/{leftovers.spec.ts,support/close-month.ts}
   - New `defaultMoveTargetId: string | null`: the investment-role budget, or else the first target that is not the source. The UI excludes the source.
   - New `unrecordedMonthlyAverage: Decimal | null`
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `worker schedules both queues`. This extends the existing integration test.
   - `overview shows a leftover card and tag`
   - `hides a pending item whose budget is empty`
   - `orders leftover cards after the fixed income and goals`
-- [ ] **Step 2: Run** `pnpm vitest run src/application/finance/overview` and `pnpm test:integration -- worker`. Expected: FAIL.
-- [ ] **Step 3: Implement** it.
-- [ ] **Step 4: Run** `pnpm test`, `pnpm typecheck` and `pnpm deps:check`. Expected: all green.
-- [ ] **Step 5: Checkpoint.** `feat(jobs): close months hourly and surface leftovers on the dashboard`
+- [x] **Step 2: Run** `pnpm vitest run src/application/finance/overview` and `pnpm test:integration -- worker`. Expected: FAIL.
+- [x] **Step 3: Implement** it.
+- [x] **Step 4: Run** `pnpm test`, `pnpm typecheck` and `pnpm deps:check`. Expected: all green.
+- [x] **Step 5: Checkpoint.** `feat(jobs): close months hourly and surface leftovers on the dashboard`
 
 ### Task 7: Dashboard leftover cards and tags
 
@@ -371,14 +371,14 @@ tests/e2e/{leftovers.spec.ts,support/close-month.ts}
 - Under the sentence, when the average is not null: "En promedio se te escapan {amount} al mes sin registrar."
 - Without JavaScript every action still works. `<details>` needs none.
 
-- [ ] **Step 1: Write the failing unit tests** for `parseLeftoverForm`:
+- [x] **Step 1: Write the failing unit tests** for `parseLeftoverForm`:
   - `move` without a destination → error.
   - `"250.000"` → `Decimal(250000)`.
   - `snooze` needs only `itemId`.
-- [ ] **Step 2: Run** `pnpm vitest run app/lib/forms`. Expected: FAIL.
-- [ ] **Step 3: Implement** it.
-- [ ] **Step 4: Run** `pnpm test:unit`, `pnpm typecheck` and `pnpm lint`. Then check by hand at 375 px and on desktop, in light and dark.
-- [ ] **Step 5: Checkpoint.** `feat(ui): review leftovers from the dashboard`
+- [x] **Step 2: Run** `pnpm vitest run app/lib/forms`. Expected: FAIL.
+- [x] **Step 3: Implement** it.
+- [x] **Step 4: Run** `pnpm test:unit`, `pnpm typecheck` and `pnpm lint`. Then check by hand at 375 px and on desktop, in light and dark.
+- [x] **Step 5: Checkpoint.** `feat(ui): review leftovers from the dashboard`
 
 ### Task 8: Transfers page section and unrecorded adjustments
 
@@ -399,14 +399,14 @@ tests/e2e/{leftovers.spec.ts,support/close-month.ts}
   - The month totals don't change: an adjustment is not an expense.
   - The unrecorded line appears at the top when the average is not null.
 
-- [ ] **Step 1: Write the failing unit tests** for `parseTransferForm`:
+- [x] **Step 1: Write the failing unit tests** for `parseTransferForm`:
   - Same source and destination → error `same_budget`.
   - Empty amount → error.
   - `"sin-asignar"` maps to `null`.
-- [ ] **Step 2: Run** `pnpm vitest run app/lib/forms`. Expected: FAIL.
-- [ ] **Step 3: Implement** it.
-- [ ] **Step 4: Run** `pnpm test:unit`, `pnpm typecheck` and `pnpm lint`. Then check by hand.
-- [ ] **Step 5: Checkpoint.** `feat(ui): move money between budgets and list unrecorded spending`
+- [x] **Step 2: Run** `pnpm vitest run app/lib/forms`. Expected: FAIL.
+- [x] **Step 3: Implement** it.
+- [x] **Step 4: Run** `pnpm test:unit`, `pnpm typecheck` and `pnpm lint`. Then check by hand.
+- [x] **Step 5: Checkpoint.** `feat(ui): move money between budgets and list unrecorded spending`
 
 ### Task 9: End-to-end tests and release
 
@@ -426,7 +426,7 @@ tests/e2e/{leftovers.spec.ts,support/close-month.ts}
 3. Register 1.000.000 in mode Todos, dated the 15th of the **previous month**. Compute that date in `America/Bogota`.
 4. Run `closeMonthFor`.
 
-- [ ] **Step 1: Write the E2E tests:**
+- [x] **Step 1: Write the E2E tests:**
   - `reviews a leftover by moving it`:
     - The dashboard shows "Te sobraron $ 500.000 en Mercado".
     - The Mercado card shows "Incluye $ 500.000 sobrantes de {mes}".
@@ -439,9 +439,9 @@ tests/e2e/{leftovers.spec.ts,support/close-month.ts}
   - `moves money between budgets`:
     - From `/presupuestos`, move 50.000 from Sin asignar to Mercado. The dashboard reflects it.
     - Voiding the transfer restores both balances.
-- [ ] **Step 2: Run** `pnpm test:e2e`. Expected: PASS on chromium and mobile-chrome, and the Phase 1 specs stay green.
-- [ ] **Step 3: Full gate.** Run `pnpm typecheck && pnpm lint:ci && pnpm deps:check && pnpm test && pnpm build`. Expected: all green. Then build the Docker image.
-- [ ] **Step 4: Release.**
+- [x] **Step 2: Run** `pnpm test:e2e`. Expected: PASS on chromium and mobile-chrome, and the Phase 1 specs stay green.
+- [x] **Step 3: Full gate.** Run `pnpm typecheck && pnpm lint:ci && pnpm deps:check && pnpm test && pnpm build`. Expected: all green. Then build the Docker image.
+- [x] **Step 4: Release.**
   - Merge `phase-2-leftovers` into `main`, then push. Migration 0004 runs as the pre-deploy step.
   - Production check:
     - `/healthz` is OK.

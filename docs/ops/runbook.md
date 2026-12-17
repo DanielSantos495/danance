@@ -266,7 +266,7 @@ Drill log:
 
 `docker compose --profile ops run --rm backup /ops/test-local.sh` makes a throwaway key, backs up the dev database to `.tmp/backups`, restores it into `danance_restore` and compares the counts. Passed on 2026-12-14 (7 tables).
 
-## 10. Railway worker service — live since 2026-12-17 (Phase 1, plan Task 14 Step 4)
+## 10. Railway worker service — live since 2026-12-17 (Phase 1; `month.close` added in Phase 2)
 
 The worker runs the pg-boss jobs, both hourly (UTC):
 
