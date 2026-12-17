@@ -31,21 +31,30 @@ function toCard(name: string, month: BudgetMonth): BudgetCardData {
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireUser(request);
   const view = await getContainer().overview.get(user.id);
-  const pending: PendingCardData[] = view.pending.map((card) =>
-    card.kind === "fixed_income"
-      ? {
+  // flatMap lets one card kind map to nothing: leftover cards render in their own component.
+  const pending: PendingCardData[] = view.pending.flatMap((card): PendingCardData[] => {
+    if (card.kind === "fixed_income") {
+      return [
+        {
           kind: "fixed_income",
           period: card.period,
           date: card.date,
           amountInput: formatAmountForInput(card.amount),
-        }
-      : {
+        },
+      ];
+    }
+    if (card.kind === "goal_completed") {
+      return [
+        {
           kind: "goal_completed",
           goalId: card.goalId,
           budgetName: card.budgetName,
           target: card.target.toFixed(),
         },
-  );
+      ];
+    }
+    return [];
+  });
   return {
     currency: view.currency,
     hasBudgets: view.hasBudgets,

@@ -6,7 +6,7 @@ import {
   snoozeUntil,
   unrecordedAverage,
 } from "../../domain/finance/leftovers.ts";
-import { MINOR_DECIMALS, validateAmount } from "../../domain/money/money.ts";
+import { type BaseCurrency, MINOR_DECIMALS, validateAmount } from "../../domain/money/money.ts";
 import { DEFAULT_SETTINGS } from "../../domain/settings/settings.ts";
 import { type Period, periodOf, periodRange, previousPeriod } from "../../domain/time/calendar.ts";
 import type { FinanceRepositories } from "../../ports/finance-unit-of-work.ts";
@@ -68,6 +68,30 @@ async function resolveOrFail(
   at: Date,
 ) {
   if (!(await repos.reviewItems.resolve(userId, itemId, status, at))) throw alreadyResolved();
+}
+
+/**
+ * "En promedio se te escapan X al mes": unrecorded adjustments over the last closed months,
+ * divided by how many were closed. Shared with the dashboard's read model.
+ */
+export async function unrecordedMonthlyAverageOf(
+  read: Pick<FinanceRepositories, "monthCloses" | "ledger">,
+  userId: string,
+  currency: BaseCurrency,
+): Promise<Decimal | null> {
+  const closed = await read.monthCloses.listRecent(userId, UNRECORDED_WINDOW_MONTHS);
+  const newest = closed[0];
+  const oldest = closed.at(-1);
+  if (!newest || !oldest) return null;
+  const entries = await read.ledger.list(userId, {
+    from: periodRange(oldest).from,
+    to: periodRange(newest).to,
+    types: ["unrecorded_adjustment"],
+  });
+  const total = entries
+    .filter((e) => !e.voidedAt)
+    .reduce((sum, e) => sum.plus(e.amount.abs()), new Decimal(0));
+  return unrecordedAverage(total, closed.length, MINOR_DECIMALS[currency]);
 }
 
 export function createLeftoverUseCases(deps: Deps): LeftoverUseCases {
@@ -225,19 +249,7 @@ export function createLeftoverUseCases(deps: Deps): LeftoverUseCases {
 
     async unrecordedMonthlyAverage(userId) {
       const cal = await userCalendar(settings, clock, userId);
-      const closed = await uow.read.monthCloses.listRecent(userId, UNRECORDED_WINDOW_MONTHS);
-      const newest = closed[0];
-      const oldest = closed.at(-1);
-      if (!newest || !oldest) return null;
-      const entries = await uow.read.ledger.list(userId, {
-        from: periodRange(oldest).from,
-        to: periodRange(newest).to,
-        types: ["unrecorded_adjustment"],
-      });
-      const total = entries
-        .filter((e) => !e.voidedAt)
-        .reduce((sum, e) => sum.plus(e.amount.abs()), new Decimal(0));
-      return unrecordedAverage(total, closed.length, MINOR_DECIMALS[cal.currency]);
+      return unrecordedMonthlyAverageOf(uow.read, userId, cal.currency);
     },
   };
 }
