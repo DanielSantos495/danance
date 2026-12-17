@@ -191,6 +191,11 @@ export function createIncomeUseCases(deps: FinanceDeps): IncomeUseCases {
       return uow.write(userId, async (repos) => {
         const original = await repos.incomes.find(userId, id);
         if (!original) throw new NotFoundError("income");
+        // Unlike a plain void, a correction is NOT idempotent: re-entering after an earlier
+        // correction (a second tab, a double click) would count the same money twice.
+        if (original.voidedAt) {
+          throw new InvalidInputError([{ field: "form", code: "already_voided" }]);
+        }
         await voidInTx(repos, userId, id, "Corregido");
         return registerInTx(repos, userId, input, original.source, cal);
       });

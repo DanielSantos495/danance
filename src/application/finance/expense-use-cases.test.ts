@@ -83,6 +83,16 @@ describe("expense use cases", () => {
     expect((await h.repos.ledger.balances(U)).size).toBe(0);
   });
 
+  it("refuses to correct an expense that is already voided", async () => {
+    const mercado = await budgets.create(U, draft("Mercado", 50));
+    const first = await expenses.record(U, input(100, mercado.id));
+    await expenses.correct(U, first.id, input(120, mercado.id));
+    expect(await codesOf(expenses.correct(U, first.id, input(130, mercado.id)))).toEqual([
+      "already_voided",
+    ]);
+    expect((await h.repos.ledger.balances(U)).get(mercado.id)?.toFixed()).toBe("-120");
+  });
+
   it("refuses to void an expense of an archived budget", async () => {
     const mercado = await budgets.create(U, draft("Mercado", 50));
     const spent = await expenses.record(U, input(100, mercado.id));

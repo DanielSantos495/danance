@@ -107,6 +107,12 @@ export function createExpenseUseCases(deps: FinanceDeps): ExpenseUseCases {
     async correct(userId, id, input) {
       const cal = await userCalendar(settings, clock, userId);
       return uow.write(userId, async (repos) => {
+        const original = await repos.ledger.find(userId, id);
+        if (original?.type !== "expense") throw new NotFoundError("expense");
+        // A correction is not idempotent: re-entering twice would double the expense.
+        if (original.voidedAt) {
+          throw new InvalidInputError([{ field: "form", code: "already_voided" }]);
+        }
         await voidInTx(repos, userId, id, "Corregido");
         return recordInTx(repos, userId, input, cal);
       });

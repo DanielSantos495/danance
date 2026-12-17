@@ -193,6 +193,15 @@ describe("income use cases", () => {
     expect(Object.values(await balancesOf())).toEqual(["1200"]);
   });
 
+  it("refuses to correct an income that is already voided", async () => {
+    await budgets.create(U, draft("Mercado", 100));
+    const original = await incomes.register(U, input(1000));
+    // Two tabs on ?corregir=: the first correction voids the original and re-enters it.
+    await incomes.correct(U, original.id, input(1200));
+    expect(await codesOf(incomes.correct(U, original.id, input(1300)))).toEqual(["already_voided"]);
+    expect(Object.values(await balancesOf())).toEqual(["1200"]);
+  });
+
   it("percentage changes affect only future incomes", async () => {
     const mercado = await budgets.create(U, draft("Mercado", 50));
     const first = await incomes.register(U, input(1000));
