@@ -35,7 +35,7 @@ export function MonthPicker({
           <ChevronLeft aria-hidden="true" />
         </Link>
       </Button>
-      <span className="min-w-36 text-center text-sm font-medium capitalize">
+      <span className="min-w-36 text-center text-sm font-medium first-letter:uppercase">
         {periodLabel(period)}
       </span>
       {/* No future months: nothing can be dated after today. */}
