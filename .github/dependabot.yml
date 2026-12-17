@@ -1,0 +1,50 @@
+# Dependabot opens pull requests that update dependencies. Each PR runs CI and the security
+# scans, so nothing reaches main (and production) without passing the same checks as our code.
+version: 2
+
+updates:
+  # "npm" is the ecosystem name; Dependabot reads pnpm-lock.yaml and updates it with pnpm.
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    # Cooldown: ignore versions published less than 1 day ago, like pnpm's minimumReleaseAge.
+    # Hijacked packages (Shai-Hulud, 2025) are usually caught and pulled within hours.
+    # Security fixes skip the cooldown: a known vulnerability is worse than a new release.
+    cooldown:
+      default-days: 1
+    # Grouping: one PR for all minor/patch bumps instead of one per package, less review noise.
+    # Major versions still arrive one by one, because they can break the API.
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+
+  # Keeps the SHA-pinned actions in .github/workflows current (it rewrites the SHA and the tag
+  # comment together).
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "ci(deps)"
+
+  # The Dockerfile's base image (node, postgres client): OS-level fixes arrive here.
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 1
+    commit-message:
+      prefix: "build(deps)"
