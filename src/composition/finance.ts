@@ -4,6 +4,7 @@ import { createFixedIncomeUseCases } from "../application/finance/fixed-income-u
 import { createIncomeUseCases } from "../application/finance/income-use-cases.ts";
 import { createOverviewUseCases } from "../application/finance/overview-use-cases.ts";
 import { createSavingsUseCases } from "../application/finance/savings-use-cases.ts";
+import { createTransferUseCases } from "../application/finance/transfer-use-cases.ts";
 
 /**
  * Wires every finance use case from the same dependencies. Shared with the worker's
@@ -18,6 +19,7 @@ export function buildFinance(
     incomes,
     expenses: createExpenseUseCases(deps),
     savings: createSavingsUseCases(deps),
+    transfers: createTransferUseCases(deps),
     fixedIncome: createFixedIncomeUseCases({ ...deps, incomes }),
     overview: createOverviewUseCases(deps),
   };
