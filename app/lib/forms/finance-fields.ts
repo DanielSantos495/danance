@@ -64,3 +64,16 @@ export function issuesToErrors(issues: { field: string; code: string }[]): FormE
     errors[field] ??= messages[code] ?? es.finance.errors.generic;
   return errors;
 }
+
+/**
+ * The message for the form's top alert: `errors.form`, or else any error on a field the
+ * form has no input for (a use case may report on "income" or "period"), so no failure
+ * is ever silent.
+ */
+export function formLevelError(
+  errors: FormErrors,
+  renderedFields: readonly string[],
+): string | undefined {
+  if (errors.form) return errors.form;
+  return Object.entries(errors).find(([field]) => !renderedFields.includes(field))?.[1];
+}

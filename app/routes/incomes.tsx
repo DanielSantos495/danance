@@ -20,7 +20,7 @@ import {
   runFinanceIntent,
 } from "~/lib/finance.server";
 import { formatMoney } from "~/lib/format-money";
-import { isoDate, requiredAmount } from "~/lib/forms/finance-fields";
+import { formLevelError, isoDate, requiredAmount } from "~/lib/forms/finance-fields";
 import { parseIncomeForm } from "~/lib/forms/income-form";
 import { requireUser } from "~/lib/session.server";
 import { useResetKey } from "~/lib/use-reset-key";
@@ -171,7 +171,9 @@ function IncomeForm({
     <Form method="post" className="flex flex-col gap-4">
       <input type="hidden" name="intent" value={correcting ? "correct" : "register"} />
       {correcting && <input type="hidden" name="id" value={correcting.id} />}
-      <FormAlert message={errors.form} />
+      <FormAlert
+        message={formLevelError(errors, ["amount", "receivedOn", "mode", "targetBudgetId", "note"])}
+      />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="income-amount" label={es.finance.amount} error={errors.amount}>
           <Input

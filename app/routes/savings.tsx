@@ -19,6 +19,7 @@ import { formatPercent } from "~/lib/format-percent";
 import { parseGoalForm } from "~/lib/forms/goal-form";
 import { parseWithdrawalForm } from "~/lib/forms/withdrawal-form";
 import { requireUser } from "~/lib/session.server";
+import { useResetKey } from "~/lib/use-reset-key";
 import type { Route } from "./+types/savings";
 
 export const meta = () => [{ title: es.meta.savings }];
@@ -104,10 +105,12 @@ export async function action({ request }: Route.ActionArgs) {
     case "withdraw": {
       const input = parseWithdrawalForm(form);
       if (!input.ok) return formFailure(intent.intent, input.errors, intent.budgetId);
+      // Post/Redirect/Get: a reload after withdrawing can't re-post the same withdrawal.
       return runFinanceIntent(
         intent.intent,
         () => savings.withdraw(user.id, input.value),
         intent.budgetId,
+        "/ahorros",
       );
     }
     case "void-withdrawal":
@@ -121,6 +124,8 @@ export default function Savings({ loaderData, actionData }: Route.ComponentProps
   const { pots, destinations, currency, today } = loaderData;
   const result = actionData as FinanceActionResult | undefined;
   const busy = useNavigation().state !== "idle";
+  // Grows after each successful withdrawal (a redirect): re-keys the forms so they empty.
+  const resetKey = useResetKey();
   const errorsFor = (intent: string, target?: string) =>
     result && !result.ok && result.intent === intent && result.target === target
       ? (result.errors ?? {})
@@ -220,7 +225,7 @@ export default function Savings({ loaderData, actionData }: Route.ComponentProps
               <summary className="cursor-pointer text-sm font-medium underline-offset-4 hover:underline">
                 {es.finance.savings.withdrawTitle}
               </summary>
-              <Form method="post" className="mt-3 flex flex-col gap-3">
+              <Form method="post" key={resetKey} className="mt-3 flex flex-col gap-3">
                 <input type="hidden" name="intent" value="withdraw" />
                 <input type="hidden" name="budgetId" value={pot.id} />
                 <FormAlert message={withdrawErrors.form ?? withdrawErrors.budgetId} />

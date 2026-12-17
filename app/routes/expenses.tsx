@@ -18,6 +18,7 @@ import {
   runFinanceIntent,
 } from "~/lib/finance.server";
 import { parseExpenseForm } from "~/lib/forms/expense-form";
+import { formLevelError } from "~/lib/forms/finance-fields";
 import { requireUser } from "~/lib/session.server";
 import { useResetKey } from "~/lib/use-reset-key";
 import type { Route } from "./+types/expenses";
@@ -160,7 +161,9 @@ export default function Expenses({ loaderData, actionData }: Route.ComponentProp
         >
           <input type="hidden" name="intent" value={correcting ? "correct" : "record"} />
           {correcting && <input type="hidden" name="id" value={correcting.id} />}
-          <FormAlert message={formErrors.form} />
+          <FormAlert
+            message={formLevelError(formErrors, ["amount", "spentOn", "budgetId", "note"])}
+          />
           <div className="grid gap-4 sm:grid-cols-2">
             <Field id="expense-amount" label={es.finance.amount} error={formErrors.amount}>
               <Input

@@ -105,6 +105,21 @@ test("completes a savings goal", async ({ page }) => {
   await expect(active.getByText(`${es.finance.kinds.savings} · 0%`)).toBeVisible();
 });
 
+test("withdraws from a pot and starts the form empty", async ({ page }) => {
+  await createBudget(page, "Mercado", "50");
+  await createBudget(page, "Emergencia", "10", "savings");
+  await registerIncome(page, "1.000.000");
+
+  await page.goto("/ahorros");
+  const pot = page.getByRole("region", { name: "Emergencia" });
+  await pot.locator("summary", { hasText: es.finance.savings.withdrawTitle }).click();
+  await pot.getByLabel(es.finance.amount, { exact: true }).fill("30.000");
+  await pot.getByRole("button", { name: es.finance.savings.withdraw, exact: true }).click();
+  await expect(pot.getByText(cop("70.000"), { exact: true })).toBeVisible();
+  // A second click must not withdraw the same amount again.
+  await expect(pot.getByLabel(es.finance.amount, { exact: true })).toHaveValue("");
+});
+
 test("voids an income", async ({ page }) => {
   await createBudget(page, "Mercado", "50");
   await registerIncome(page, "1.000.000");
