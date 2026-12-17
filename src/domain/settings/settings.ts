@@ -1,5 +1,6 @@
 import type Decimal from "decimal.js";
-import { type BaseCurrency, MAX_AMOUNT } from "../money/money.ts";
+import { type BaseCurrency, MAX_AMOUNT, MINOR_DECIMALS } from "../money/money.ts";
+import type { IsoDate } from "../time/calendar.ts";
 
 // Re-exported so existing imports keep working; currencies live with the money rules.
 export { BASE_CURRENCIES, type BaseCurrency } from "../money/money.ts";
@@ -19,6 +20,11 @@ export type UserSettings = {
   fixedIncomeAmount: Decimal | null;
   fixedIncomeDay: number | null;
   fixedIncomeAuto: boolean;
+  /**
+   * Server-managed: the local day the fixed income was set up, its day changed or auto was
+   * turned on. Due dates before it are offered as a card, never registered by surprise.
+   */
+  fixedIncomeSince: IsoDate | null;
   reviewEveryDays: number;
   theme: Theme;
   aiModel: AiModel;
@@ -30,6 +36,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   fixedIncomeAmount: null,
   fixedIncomeDay: null,
   fixedIncomeAuto: false,
+  fixedIncomeSince: null,
   reviewEveryDays: 14,
   theme: "system",
   aiModel: "claude-opus-5-5",
@@ -38,10 +45,14 @@ export const DEFAULT_SETTINGS: UserSettings = {
 export type SettingsIssue = {
   // keyof turns the property names of UserSettings into a union of string literals.
   field: keyof UserSettings;
-  code: "required_together" | "out_of_range" | "invalid" | "requires_fixed_income" | "locked";
+  code:
+    | "required_together"
+    | "out_of_range"
+    | "invalid"
+    | "requires_fixed_income"
+    | "locked"
+    | "too_many_decimals";
 };
-
-const MAX_DECIMALS = 4;
 
 /** Pure validation: returns every problem found (an empty array means valid). */
 export function validateSettings(settings: UserSettings): SettingsIssue[] {
@@ -59,8 +70,10 @@ export function validateSettings(settings: UserSettings): SettingsIssue[] {
     if (!amount.isFinite()) issues.push({ field: "fixedIncomeAmount", code: "invalid" });
     else if (amount.lte(0) || amount.gte(MAX_AMOUNT)) {
       issues.push({ field: "fixedIncomeAmount", code: "out_of_range" });
-    } else if (amount.decimalPlaces() > MAX_DECIMALS) {
-      issues.push({ field: "fixedIncomeAmount", code: "invalid" });
+    } else if (amount.decimalPlaces() > MINOR_DECIMALS[settings.baseCurrency]) {
+      // Same rule as an income (COP: whole pesos, USD: cents). Checked against the currency
+      // being saved, so switching USD → COP with "1500.25" stored is refused too.
+      issues.push({ field: "fixedIncomeAmount", code: "too_many_decimals" });
     }
   }
   if (day !== null && (!Number.isInteger(day) || day < 1 || day > 31)) {

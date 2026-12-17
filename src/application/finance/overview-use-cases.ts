@@ -8,7 +8,7 @@ import type { BaseCurrency } from "../../domain/money/money.ts";
 import { DEFAULT_SETTINGS } from "../../domain/settings/settings.ts";
 import { type IsoDate, type Period, periodOf, periodRange } from "../../domain/time/calendar.ts";
 import type { FinanceDeps } from "./budget-use-cases.ts";
-import { fixedIncomeConfig } from "./fixed-income-use-cases.ts";
+import { fixedIncomeConfig, handledPeriods } from "./fixed-income-use-cases.ts";
 import { userCalendar } from "./user-calendar.ts";
 
 export type PendingCard =
@@ -58,7 +58,7 @@ export function createOverviewUseCases(deps: Pick<FinanceDeps, "uow" | "settings
         read.ledger.monthTotals(userId, from, to),
         read.goals.listAll(userId),
         read.goals.listPendingAcknowledgement(userId),
-        read.fixedIncomePeriods.find(userId, period),
+        handledPeriods(read, userId, cal.today),
         settings.find(userId),
         read.incomes.monthlyTotals(userId, period, period),
       ]);
@@ -83,7 +83,7 @@ export function createOverviewUseCases(deps: Pick<FinanceDeps, "uow" | "settings
         config,
         today: cal.today,
         localHour: cal.localHour,
-        handled: handled !== null,
+        handled,
       });
       if (status.kind === "confirm" && config) {
         pending.push({

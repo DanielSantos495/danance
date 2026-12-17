@@ -3,6 +3,7 @@ import {
   boolean,
   check,
   customType,
+  date,
   numeric,
   pgTable,
   primaryKey,
@@ -35,6 +36,8 @@ export const userSettings = pgTable(
     fixedIncomeAmount: numeric("fixed_income_amount", { precision: 20, scale: 4 }),
     fixedIncomeDay: smallint("fixed_income_day"),
     fixedIncomeAuto: boolean("fixed_income_auto").notNull().default(false),
+    // DATE in "string" mode: "2026-12-10" round-trips as text, no timezone shifts.
+    fixedIncomeSince: date("fixed_income_since", { mode: "string" }),
     reviewEveryDays: smallint("review_every_days").notNull().default(14),
     theme: text("theme").notNull(),
     aiModel: text("ai_model").notNull(),

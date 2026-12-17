@@ -164,6 +164,7 @@ export const es = {
       requires_fixed_income:
         "Para registrar el ingreso automáticamente, define primero el monto y el día.",
       locked: "Ya tienes movimientos registrados, así que la moneda base no se puede cambiar.",
+      too_many_decimals: "Este monto tiene más decimales de los que admite tu moneda.",
     },
     currencies: { COP: "Peso colombiano (COP)", USD: "Dólar estadounidense (USD)" },
     models: {
@@ -227,6 +228,8 @@ export const es = {
       archived: "Ese presupuesto está archivado; reactívalo primero.",
       not_empty: "Para archivarlo, su saldo debe estar en cero.",
       not_found: "No encontramos ese registro.",
+      already_voided:
+        "Este registro ya fue anulado o corregido; recarga la página para ver el actual.",
       generic: "Revisa este campo.",
     },
     budgets: {

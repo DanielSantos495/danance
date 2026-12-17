@@ -30,12 +30,13 @@ beforeEach(async () => {
   await createBudgetUseCases(h.deps).create(U, draft("Mercado", 50));
 });
 
-async function configure(userId: string, day: number, auto: boolean) {
+async function configure(userId: string, day: number, auto: boolean, since: string | null = null) {
   await h.settings.save(userId, {
     ...DEFAULT_SETTINGS,
     fixedIncomeAmount: new Decimal(1_000_000),
     fixedIncomeDay: day,
     fixedIncomeAuto: auto,
+    fixedIncomeSince: since as IsoDate | null,
   });
 }
 
@@ -94,6 +95,42 @@ describe("fixed income", () => {
     const { pending } = await overview.get(U);
     expect(pending).toEqual([
       { kind: "fixed_income", period: DEC, date: "2026-12-10", amount: new Decimal(1_000_000) },
+    ]);
+  });
+
+  it("asks instead of registering when auto is set up after the due day", async () => {
+    // Salary on the 10th, recorded by hand, then auto turned on the 11th.
+    await configure(U, 10, true, "2026-12-11");
+    at("2026-12-11", 9);
+    expect(await fixed.registerDueAutoIncomes()).toEqual({ registered: 0 });
+    expect((await overview.get(U)).pending).toEqual([
+      { kind: "fixed_income", period: DEC, date: "2026-12-10", amount: new Decimal(1_000_000) },
+    ]);
+  });
+
+  it("catches up a day-30 income on the 1st of the next month", async () => {
+    await configure(U, 30, true);
+    at("2026-12-01", 3);
+    expect(await fixed.registerDueAutoIncomes()).toEqual({ registered: 1 });
+    const nov = await h.repos.incomes.listBetween(
+      U,
+      "2026-11-01" as IsoDate,
+      "2026-11-30" as IsoDate,
+    );
+    expect(nov.map((i) => i.receivedOn)).toEqual(["2026-11-30"]);
+    expect(await h.repos.fixedIncomePeriods.find(U, "2026-11" as Period)).not.toBeNull();
+  });
+
+  it("keeps last month's card after its catch-up window", async () => {
+    await configure(U, 30, false);
+    at("2026-12-05", 9);
+    expect((await overview.get(U)).pending).toEqual([
+      {
+        kind: "fixed_income",
+        period: "2026-11",
+        date: "2026-11-30",
+        amount: new Decimal(1_000_000),
+      },
     ]);
   });
 

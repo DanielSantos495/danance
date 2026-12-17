@@ -75,6 +75,7 @@ export function getContainer(): Container {
     secrets: createDrizzleUserSecretRepository(db),
     vault,
     ledger: financeUow.read.ledger,
+    clock: systemClock,
   });
   const finance = buildFinance({
     uow: financeUow,

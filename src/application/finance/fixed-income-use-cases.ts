@@ -6,7 +6,8 @@ import {
 } from "../../domain/finance/fixed-income.ts";
 import type { Income } from "../../domain/finance/income.ts";
 import type { UserSettings } from "../../domain/settings/settings.ts";
-import type { IsoDate, Period } from "../../domain/time/calendar.ts";
+import { type IsoDate, type Period, periodOf, previousPeriod } from "../../domain/time/calendar.ts";
+import type { FinanceRepositories } from "../../ports/finance-unit-of-work.ts";
 import type { FinanceDeps } from "./budget-use-cases.ts";
 import { InvalidInputError } from "./errors.ts";
 import type { IncomeUseCases } from "./income-use-cases.ts";
@@ -37,7 +38,20 @@ export function fixedIncomeConfig(settings: UserSettings): FixedIncomeConfig {
     amount: settings.fixedIncomeAmount,
     day: settings.fixedIncomeDay,
     auto: settings.fixedIncomeAuto,
+    since: settings.fixedIncomeSince,
   };
+}
+
+/** Which of this month and last month already have a fixed-income row (registered/skipped). */
+export async function handledPeriods(
+  read: Pick<FinanceRepositories, "fixedIncomePeriods">,
+  userId: string,
+  today: IsoDate,
+): Promise<Set<Period>> {
+  const current = periodOf(today);
+  const periods = [current, previousPeriod(current)];
+  const rows = await Promise.all(periods.map((p) => read.fixedIncomePeriods.find(userId, p)));
+  return new Set(periods.filter((_, i) => rows[i] !== null));
 }
 
 export function createFixedIncomeUseCases(deps: Deps): FixedIncomeUseCases {
@@ -85,19 +99,12 @@ export function createFixedIncomeUseCases(deps: Deps): FixedIncomeUseCases {
         try {
           const cal = await userCalendar(settings, clock, userId);
           const config = fixedIncomeConfig(saved);
-          const pending = fixedIncomeStatus({
-            config,
-            today: cal.today,
-            localHour: cal.localHour,
-            handled: false,
-          });
-          if (pending.kind === "not_configured" || !config) continue;
-          const handled = (await uow.read.fixedIncomePeriods.find(userId, pending.period)) !== null;
+          if (!config) continue;
           const status = fixedIncomeStatus({
             config,
             today: cal.today,
             localHour: cal.localHour,
-            handled,
+            handled: await handledPeriods(uow.read, userId, cal.today),
           });
           if (
             status.kind !== "auto_pending" ||

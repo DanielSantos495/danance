@@ -1,9 +1,11 @@
 import Decimal from "decimal.js";
 import { beforeEach, describe, expect, it } from "vitest";
+import { createFixedClock } from "../../../tests/fakes/fixed-clock.ts";
 import { createInMemoryUserSecretRepository } from "../../../tests/fakes/in-memory-user-secret-repository.ts";
 import { createInMemoryUserSettingsRepository } from "../../../tests/fakes/in-memory-user-settings-repository.ts";
 import { createTestVault } from "../../../tests/fakes/test-vault.ts";
 import { DEFAULT_SETTINGS } from "../../domain/settings/settings.ts";
+import type { IsoDate } from "../../domain/time/calendar.ts";
 import { secretAad } from "./aad.ts";
 import {
   createSettingsUseCases,
@@ -18,15 +20,20 @@ const vault = createTestVault();
 let ledgerHasEntries = false;
 const ledger = { hasAny: async () => ledgerHasEntries };
 
+// 03:00Z on Dec 11 is still Dec 10 in Bogotá: "today" must follow the user's timezone.
+let clock = createFixedClock("2026-12-11T03:00:00Z");
 let settingsRepo = createInMemoryUserSettingsRepository();
 let secretsRepo = createInMemoryUserSecretRepository();
-let uc = createSettingsUseCases({ settings: settingsRepo, secrets: secretsRepo, vault, ledger });
+const build = () =>
+  createSettingsUseCases({ settings: settingsRepo, secrets: secretsRepo, vault, ledger, clock });
+let uc = build();
 
 beforeEach(() => {
   ledgerHasEntries = false;
+  clock = createFixedClock("2026-12-11T03:00:00Z");
   settingsRepo = createInMemoryUserSettingsRepository();
   secretsRepo = createInMemoryUserSecretRepository();
-  uc = createSettingsUseCases({ settings: settingsRepo, secrets: secretsRepo, vault, ledger });
+  uc = build();
 });
 
 describe("settings", () => {
@@ -47,6 +54,37 @@ describe("settings", () => {
       fixedIncomeAuto: true,
     });
     expect((await uc.getSettings("u1")).fixedIncomeDay).toBe(15);
+  });
+
+  it("stamps fixedIncomeSince on setup, a day change or turning auto on", async () => {
+    const since = async () => (await uc.getSettings("u1")).fixedIncomeSince;
+    await uc.updateSettings("u1", { fixedIncomeAmount: new Decimal(1000), fixedIncomeDay: 15 });
+    expect(await since()).toBe("2026-12-10");
+
+    clock.set("2026-12-12T15:00:00Z");
+    await uc.updateSettings("u1", { fixedIncomeAmount: new Decimal(2000) });
+    expect(await since()).toBe("2026-12-10");
+    await uc.updateSettings("u1", { fixedIncomeAuto: true });
+    expect(await since()).toBe("2026-12-12");
+
+    clock.set("2026-12-14T15:00:00Z");
+    await uc.updateSettings("u1", { fixedIncomeDay: 20 });
+    expect(await since()).toBe("2026-12-14");
+    await uc.updateSettings("u1", {
+      fixedIncomeAmount: null,
+      fixedIncomeDay: null,
+      fixedIncomeAuto: false,
+    });
+    expect(await since()).toBeNull();
+  });
+
+  it("ignores a fixedIncomeSince sent in the patch", async () => {
+    await uc.updateSettings("u1", {
+      fixedIncomeAmount: new Decimal(1000),
+      fixedIncomeDay: 15,
+      fixedIncomeSince: "2020-01-01" as IsoDate,
+    });
+    expect((await uc.getSettings("u1")).fixedIncomeSince).toBe("2026-12-10");
   });
 
   it("rejects an invalid patch and saves nothing", async () => {
