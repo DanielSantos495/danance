@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   check,
   date,
   foreignKey,
@@ -17,6 +18,7 @@ import { BUDGET_KINDS, BUDGET_ROLES, BUDGET_STATUSES } from "../../../domain/fin
 import { FIXED_INCOME_PERIOD_STATUSES } from "../../../domain/finance/fixed-income.ts";
 import { DISTRIBUTION_MODES, INCOME_SOURCES } from "../../../domain/finance/income.ts";
 import { ENTRY_SIGN, LEDGER_ENTRY_TYPES } from "../../../domain/finance/ledger.ts";
+import { REVIEW_ITEM_STATUSES } from "../../../domain/finance/leftovers.ts";
 import { SAVINGS_GOAL_STATUSES } from "../../../domain/finance/savings.ts";
 import { BASE_CURRENCIES } from "../../../domain/money/money.ts";
 import { user } from "./auth.ts";
@@ -192,5 +194,57 @@ export const fixedIncomePeriod = pgTable(
       sql`${t.status} IN (${inList(FIXED_INCOME_PERIOD_STATUSES)})`,
     ),
     check("fixed_income_period_format_check", sql`${t.period} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+  ],
+);
+
+// The same YYYY-MM rule as fixed_income_period, shared by the two Phase 2 tables.
+const periodFormat = (column: AnyPgColumn) => sql`${column} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`;
+
+export const reviewItem = pgTable(
+  "review_item",
+  {
+    id: uuid("id").primaryKey(),
+    userId: ownerId(),
+    // NULL = Sin asignar.
+    budgetId: uuid("budget_id"),
+    // The closed month whose leftover this card reviews (YYYY-MM).
+    period: text("period").notNull(),
+    amount: money("amount").notNull(),
+    status: text("status").notNull(),
+    // A local date (user timezone): the "Después" button hides the card until then.
+    nextRemindOn: date("next_remind_on"),
+    resolvedAt: instant("resolved_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: "review_item_budget_fk",
+      columns: [t.userId, t.budgetId],
+      foreignColumns: [budget.userId, budget.id],
+    }),
+    // NULLS NOT DISTINCT (Postgres 15+): by default two NULLs are "different", so Sin asignar
+    // could get two cards for one month. This makes NULL = NULL for the uniqueness check.
+    unique("review_item_user_budget_period_unique")
+      .on(t.userId, t.budgetId, t.period)
+      .nullsNotDistinct(),
+    index("review_item_user_status_idx").on(t.userId, t.status),
+    check("review_item_amount_check", sql`${t.amount} > 0`),
+    check("review_item_status_check", sql`${t.status} IN (${inList(REVIEW_ITEM_STATUSES)})`),
+    check("review_item_period_check", periodFormat(t.period)),
+  ],
+);
+
+export const monthClose = pgTable(
+  "month_close",
+  {
+    userId: ownerId(),
+    // The month that was closed (YYYY-MM).
+    period: text("period").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    // Idempotency key of the month.close job: a month is closed at most once per user.
+    primaryKey({ name: "month_close_pkey", columns: [t.userId, t.period] }),
+    check("month_close_period_check", periodFormat(t.period)),
   ],
 );

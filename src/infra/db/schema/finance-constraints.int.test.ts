@@ -3,7 +3,16 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { resetDb, testDb } from "../../../../tests/integration/db.ts";
 import { createTestUser } from "../../../../tests/integration/users.ts";
 import { newId } from "../id.ts";
-import { budget, fixedIncomePeriod, income, ledgerEntry, savingsGoal, user } from "./index.ts";
+import {
+  budget,
+  fixedIncomePeriod,
+  income,
+  ledgerEntry,
+  monthClose,
+  reviewItem,
+  savingsGoal,
+  user,
+} from "./index.ts";
 
 beforeEach(resetDb);
 
@@ -126,6 +135,56 @@ describe("finance constraints", () => {
       note: "",
     });
     expect(await constraintOf(insert)).toBe("ledger_entry_budget_fk");
+  });
+
+  // Review items: one card per budget per month, and Unassigned (NULL) counts as a budget.
+  const reviewRow = (userId: string, overrides: Partial<typeof reviewItem.$inferInsert> = {}) =>
+    testDb()
+      .insert(reviewItem)
+      .values({
+        id: newId(),
+        userId,
+        budgetId: null,
+        period: "2026-11",
+        amount: "250000",
+        status: "pending",
+        ...overrides,
+      });
+
+  it("review_item is unique per period for Unassigned too", async () => {
+    const { id: userId } = await createTestUser();
+    await reviewRow(userId);
+    // Without NULLS NOT DISTINCT, Postgres would treat the two NULL budget ids as different.
+    expect(await constraintOf(reviewRow(userId))).toBe("review_item_user_budget_period_unique");
+  });
+
+  it("review_item rejects another user's budget", async () => {
+    const a = await createTestUser();
+    const b = await createTestUser();
+    const budgetOfA = await newBudget(a.id);
+    expect(await constraintOf(reviewRow(b.id, { budgetId: budgetOfA }))).toBe(
+      "review_item_budget_fk",
+    );
+  });
+
+  it("review_item rejects a zero amount and an unknown status", async () => {
+    const { id: userId } = await createTestUser();
+    expect(await constraintOf(reviewRow(userId, { amount: "0" }))).toBe(
+      "review_item_amount_check",
+    );
+    expect(await constraintOf(reviewRow(userId, { status: "lost" }))).toBe(
+      "review_item_status_check",
+    );
+    expect(await constraintOf(reviewRow(userId, { period: "2026-13" }))).toBe(
+      "review_item_period_check",
+    );
+  });
+
+  it("month_close has one row per user and period", async () => {
+    const { id: userId } = await createTestUser();
+    const row = () => testDb().insert(monthClose).values({ userId, period: "2026-11" });
+    await row();
+    expect(await constraintOf(row())).toBe("month_close_pkey");
   });
 
   it("deleting a user removes all of their finance rows", async () => {
