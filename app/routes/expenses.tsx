@@ -19,6 +19,7 @@ import {
 } from "~/lib/finance.server";
 import { parseExpenseForm } from "~/lib/forms/expense-form";
 import { requireUser } from "~/lib/session.server";
+import { useResetKey } from "~/lib/use-reset-key";
 import type { Route } from "./+types/expenses";
 
 export const meta = () => [{ title: es.meta.expenses }];
@@ -125,6 +126,7 @@ export default function Expenses({ loaderData, actionData }: Route.ComponentProp
     loaderData;
   const result = actionData as FinanceActionResult | undefined;
   const busy = useNavigation().state !== "idle";
+  const resetKey = useResetKey();
   const formErrors =
     result && !result.ok && (result.intent === "record" || result.intent === "correct")
       ? (result.errors ?? {})
@@ -150,7 +152,12 @@ export default function Expenses({ loaderData, actionData }: Route.ComponentProp
         id="expense-form"
         title={correcting ? es.finance.expenses.correctTitle : es.finance.expenses.record}
       >
-        <Form method="post" key={correcting?.id ?? "new"} className="flex flex-col gap-4">
+        {/* `key` gives a fresh form when switching between new and correct, and after a save. */}
+        <Form
+          method="post"
+          key={correcting?.id ?? `new-${resetKey}`}
+          className="flex flex-col gap-4"
+        >
           <input type="hidden" name="intent" value={correcting ? "correct" : "record"} />
           {correcting && <input type="hidden" name="id" value={correcting.id} />}
           <FormAlert message={formErrors.form} />

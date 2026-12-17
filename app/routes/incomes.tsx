@@ -23,6 +23,7 @@ import { formatMoney } from "~/lib/format-money";
 import { isoDate, requiredAmount } from "~/lib/forms/finance-fields";
 import { parseIncomeForm } from "~/lib/forms/income-form";
 import { requireUser } from "~/lib/session.server";
+import { useResetKey } from "~/lib/use-reset-key";
 import type { Route } from "./+types/incomes";
 
 export const meta = () => [{ title: es.meta.incomes }];
@@ -167,8 +168,7 @@ function IncomeForm({
   const [mode, setMode] = useState<DistributionMode>(correcting?.mode ?? "all");
   const invalid = (name: string) => (errors[name] ? true : undefined);
   return (
-    // `key` resets the form's inputs when switching between "new" and "correct".
-    <Form method="post" key={correcting?.id ?? "new"} className="flex flex-col gap-4">
+    <Form method="post" className="flex flex-col gap-4">
       <input type="hidden" name="intent" value={correcting ? "correct" : "register"} />
       {correcting && <input type="hidden" name="id" value={correcting.id} />}
       <FormAlert message={errors.form} />
@@ -255,6 +255,7 @@ export default function Incomes({ loaderData, actionData }: Route.ComponentProps
     loaderData;
   const result = actionData as FinanceActionResult | undefined;
   const busy = useNavigation().state !== "idle";
+  const resetKey = useResetKey();
   const formErrors =
     result &&
     !result.ok &&
@@ -279,7 +280,10 @@ export default function Incomes({ loaderData, actionData }: Route.ComponentProps
         id="income-form"
         title={correcting ? es.finance.incomes.correctTitle : es.finance.incomes.register}
       >
+        {/* `key` remounts the form (inputs and the mode state) when switching between new
+            and correct, and after each successful save. */}
         <IncomeForm
+          key={correcting?.id ?? `new-${resetKey}`}
           today={today}
           budgets={budgets}
           correcting={correcting}
