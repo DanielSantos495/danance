@@ -12,10 +12,10 @@ import { es } from "~/i18n/es";
 import {
   type FinanceActionResult,
   financeContext,
-  formatPercent,
   formFailure,
   runFinanceIntent,
 } from "~/lib/finance.server";
+import { formatPercent } from "~/lib/format-percent";
 import { parseGoalForm } from "~/lib/forms/goal-form";
 import { parseWithdrawalForm } from "~/lib/forms/withdrawal-form";
 import { requireUser } from "~/lib/session.server";

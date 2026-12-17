@@ -9,12 +9,8 @@ import { Field, Section, selectClass } from "~/components/form-layout";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { es } from "~/i18n/es";
-import {
-  type FinanceActionResult,
-  formatPercent,
-  formFailure,
-  runFinanceIntent,
-} from "~/lib/finance.server";
+import { type FinanceActionResult, formFailure, runFinanceIntent } from "~/lib/finance.server";
+import { formatPercent } from "~/lib/format-percent";
 import { parseBudgetForm, parsePercentageInput } from "~/lib/forms/budget-form";
 import { requireUser } from "~/lib/session.server";
 import type { Route } from "./+types/budgets";

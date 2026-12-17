@@ -44,7 +44,8 @@ export async function runFinanceIntent(
   try {
     await work();
     // Post/Redirect/Get: after a successful write, send the browser to a fresh GET, so a
-    // reload doesn't re-submit the form and every input starts empty again.
+    // reload doesn't re-submit the form. With JavaScript on, React keeps the same <form>
+    // mounted, so pages also re-key it with useResetKey to empty the inputs.
     if (redirectTo) return redirect(redirectTo);
     return data<FinanceActionResult>({ intent, target, ok: true });
   } catch (error) {
@@ -63,9 +64,4 @@ export async function runFinanceIntent(
     }
     throw error;
   }
-}
-
-/** Formats a stored percentage ("12.50") the es-CO way ("12,5"). */
-export function formatPercent(value: string): string {
-  return value.replace(/\.?0+$/, "").replace(".", ",") || "0";
 }
