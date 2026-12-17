@@ -136,7 +136,7 @@ tests/e2e/finance.spec.ts
 - `type AmountIssue = "not_positive" | "too_many_decimals" | "too_large"`
 - `validateAmount(amount: Decimal, currency: BaseCurrency): AmountIssue | null`
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `todayIn uses the user's timezone`: `todayIn("America/Bogota", new Date("2026-12-01T03:00:00Z")) === "2026-11-30"`.
   - `fixedIncomeDate clamps to the last day`:
     - `(2027-02, 31)` → `"2027-02-28"`
@@ -150,12 +150,12 @@ tests/e2e/finance.spec.ts
     - `validateAmount(new Decimal("10.25"), "USD") === null`
     - `validateAmount(new Decimal("10.255"), "USD") === "too_many_decimals"`
   - `rejects zero, negative and oversized amounts`: `0` and `-1` → `"not_positive"`; `MAX_AMOUNT` → `"too_large"`.
-- [ ] **Step 2: Run** `pnpm vitest run src/domain/time src/domain/money`. Expected: FAIL, because the modules don't exist yet.
-- [ ] **Step 3: Implement both modules.**
+- [x] **Step 2: Run** `pnpm vitest run src/domain/time src/domain/money`. Expected: FAIL, because the modules don't exist yet.
+- [x] **Step 3: Implement both modules.**
   - Date math works on UTC calendar fields (`Date.UTC`), so the host timezone never leaks in.
   - `todayIn` and `localHourIn` use `Intl.DateTimeFormat(..., { timeZone })` `formatToParts`.
-- [ ] **Step 4: Run** the same tests, then `pnpm test:unit`. Expected: PASS, and the settings tests stay green.
-- [ ] **Step 5: Checkpoint.** `feat(domain): add calendar and money primitives`
+- [x] **Step 4: Run** the same tests, then `pnpm test:unit`. Expected: PASS, and the settings tests stay green.
+- [x] **Step 5: Checkpoint.** `feat(domain): add calendar and money primitives`
 
 ### Task 2: Income distribution (largest remainder)
 
@@ -179,7 +179,7 @@ tests/e2e/finance.spec.ts
   3. Hand the missing units, one at a time, to the shares with the largest remainders. Ties go to the earlier participant.
   4. Drop zero shares from the result.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `hands leftover units to the largest remainders`: 1.000.001 COP split 50/30 → `[500001, 300000, null: 200000]`.
   - `sends everything to Unassigned when no budgets exist`.
   - `single and none modes`.
@@ -187,10 +187,10 @@ tests/e2e/finance.spec.ts
   - Property `allocations always sum to the income` (fast-check):
     - Inputs: random whole-unit amounts from 1 to 10¹², and up to 8 percentages with 2 decimals each, whose sum is ≤ 100.
     - Checks: Σ equals the amount exactly; every share is ≥ 0; every share is within one minor unit of its exact value.
-- [ ] **Step 2: Run** `pnpm vitest run src/domain/finance/distribution.test.ts`. Expected: FAIL.
-- [ ] **Step 3: Implement** `distributeIncome` as described above.
-- [ ] **Step 4: Run** the tests again. Expected: PASS.
-- [ ] **Step 5: Checkpoint.** `feat(domain): distribute incomes with largest-remainder rounding`
+- [x] **Step 2: Run** `pnpm vitest run src/domain/finance/distribution.test.ts`. Expected: FAIL.
+- [x] **Step 3: Implement** `distributeIncome` as described above.
+- [x] **Step 4: Run** the tests again. Expected: PASS.
+- [x] **Step 5: Checkpoint.** `feat(domain): distribute incomes with largest-remainder rounding`
 
 ### Task 3: Budget, ledger, savings and fixed-income rules
 
@@ -229,16 +229,16 @@ tests/e2e/finance.spec.ts
   - `monthPace({ today, assigned, spent }): { monthPct: number; spentPct: number | null }`. Integers; `spentPct` is null when `assigned` is 0. `assigned` and `spent` are this month's totals over spending budgets plus Unassigned; pots are left out, because saving is not spending.
   - `type MonthSentence = { kind: "no_income" } | { kind: "on_track" | "ahead"; monthPct; spentPct }`. `ahead` means `spentPct > monthPct + 10`.
 
-- [ ] **Step 1: Write the failing tests.** At least one per issue code and status kind, plus:
+- [x] **Step 1: Write the failing tests.** At least one per issue code and status kind, plus:
   - `total_over_100 counts only other active budgets`: editing a 50% budget to 60% with others at 40% is OK; with others at 45% it fails.
   - `a missed auto window becomes confirm`: day 10, today the 13th, auto on → `confirm`.
   - `auto waits until 06:00 on the due day`: today = date, `localHour` 5 → `shouldAutoRegister` is false; at 6 it is true.
   - `goal reached at exactly the target`.
   - `withdrawal cannot exceed the pot`.
-- [ ] **Step 2: Run** `pnpm vitest run src/domain/finance`. Expected: FAIL.
-- [ ] **Step 3: Implement** the five modules. All pure: no `Date.now()`, no I/O.
-- [ ] **Step 4: Run** the tests again. Expected: PASS.
-- [ ] **Step 5: Checkpoint.** `feat(domain): add budget, ledger, savings and fixed-income rules`
+- [x] **Step 2: Run** `pnpm vitest run src/domain/finance`. Expected: FAIL.
+- [x] **Step 3: Implement** the five modules. All pure: no `Date.now()`, no I/O.
+- [x] **Step 4: Run** the tests again. Expected: PASS.
+- [x] **Step 5: Checkpoint.** `feat(domain): add budget, ledger, savings and fixed-income rules`
 
 ### Task 4: Finance schema and migration
 
@@ -268,16 +268,16 @@ tests/e2e/finance.spec.ts
 - **`fixed_income_period`:**
   - Columns: PK `(user_id, period)`, `status` (`registered` | `skipped`), `income_id` (nullable FK), `created_at`.
 
-- [ ] **Step 1: Write the failing integration tests.** Each insertion goes straight through Drizzle:
+- [x] **Step 1: Write the failing integration tests.** Each insertion goes straight through Drizzle:
   - `rejects a positive expense`
   - `rejects a second active investment budget`
   - `rejects a second active goal on one pot`
   - `rejects a single-mode income without a target`
   - `rejects a duplicate fixed-income period`
-- [ ] **Step 2: Run** `pnpm test:integration -- finance-constraints`. Expected: FAIL, because the tables don't exist.
-- [ ] **Step 3: Implement** the schema, then run `pnpm db:generate`. Read the generated SQL before keeping it.
-- [ ] **Step 4: Run** `pnpm test:integration`. Expected: PASS, and Phase 0's integration tests stay green.
-- [ ] **Step 5: Checkpoint.** `feat(db): add budget, savings goal, income and ledger tables`
+- [x] **Step 2: Run** `pnpm test:integration -- finance-constraints`. Expected: FAIL, because the tables don't exist.
+- [x] **Step 3: Implement** the schema, then run `pnpm db:generate`. Read the generated SQL before keeping it.
+- [x] **Step 4: Run** `pnpm test:integration`. Expected: PASS, and Phase 0's integration tests stay green.
+- [x] **Step 5: Checkpoint.** `feat(db): add budget, savings goal, income and ledger tables`
 
 ### Task 5: Ports, repositories and the unit of work
 
@@ -322,16 +322,16 @@ tests/e2e/finance.spec.ts
 - Sums use SQL `SUM(amount) FILTER (WHERE voided_at IS NULL)` and are mapped to `Decimal` from the `NUMERIC` string.
 - The in-memory fake implements the same contracts over arrays. `write` snapshots its state with `structuredClone` (rebuilding the `Decimal`s) and restores it when `work` throws, so fakes roll back like Postgres.
 
-- [ ] **Step 1: Write the failing integration tests.**
+- [x] **Step 1: Write the failing integration tests.**
   - `isolates every finance repository by user`: user B's `find`, `balances`, `listBetween`, `listExpenses` and `voidById` never see or change user A's rows.
   - `balances ignore voided entries`.
   - `monthTotals respects the period range`: an entry on 2026-11-30 is excluded from 2026-12.
   - `rolls back the whole write on error`.
   - `serializes concurrent budget writes per user`: two `write` calls each read the active total and insert 60% if it fits. Run them with `Promise.all`; exactly one insert lands.
-- [ ] **Step 2: Run** `pnpm test:integration -- finance-repositories`. Expected: FAIL.
-- [ ] **Step 3: Implement** the ports, adapters and fakes.
-- [ ] **Step 4: Run** `pnpm test:integration`, `pnpm deps:check` and `pnpm typecheck`. Expected: all green.
-- [ ] **Step 5: Checkpoint.** `feat(finance): add finance repositories with a per-user unit of work`
+- [x] **Step 2: Run** `pnpm test:integration -- finance-repositories`. Expected: FAIL.
+- [x] **Step 3: Implement** the ports, adapters and fakes.
+- [x] **Step 4: Run** `pnpm test:integration`, `pnpm deps:check` and `pnpm typecheck`. Expected: all green.
+- [x] **Step 5: Checkpoint.** `feat(finance): add finance repositories with a per-user unit of work`
 
 ### Task 6: Budget use cases and the base-currency lock
 
@@ -353,17 +353,17 @@ tests/e2e/finance.spec.ts
   - `archive(userId, id)`. Requires a zero balance. Archiving a pot cancels its active goal.
   - `unarchive(userId, id)`. Comes back at 0%; the name must not clash with an active budget.
 
-- [ ] **Step 1: Write the failing tests** (fakes and a fixed clock):
+- [x] **Step 1: Write the failing tests** (fakes and a fixed clock):
   - `creates budgets until the total reaches 100`
   - `rejects a draft that pushes the total past 100`
   - `refuses to archive a budget with money`
   - `archiving a pot cancels its active goal`
   - `unarchive restores at 0%`
   - `refuses to change base currency once the ledger has entries`: `updateSettings` with `baseCurrency: "USD"` after one allocation throws `InvalidSettingsError` with `{ field: "baseCurrency", code: "locked" }`. The same change succeeds with an empty ledger.
-- [ ] **Step 2: Run** `pnpm vitest run src/application`. Expected: FAIL.
-- [ ] **Step 3: Implement.** `settings-use-cases` gets a new dependency, `ledger: Pick<LedgerRepository, "hasAny">`. Wire it in `src/composition/container.ts`.
-- [ ] **Step 4: Run** `pnpm test:unit` and `pnpm typecheck`. Expected: PASS.
-- [ ] **Step 5: Checkpoint.** `feat(finance): add budget use cases and lock base currency`
+- [x] **Step 2: Run** `pnpm vitest run src/application`. Expected: FAIL.
+- [x] **Step 3: Implement.** `settings-use-cases` gets a new dependency, `ledger: Pick<LedgerRepository, "hasAny">`. Wire it in `src/composition/container.ts`.
+- [x] **Step 4: Run** `pnpm test:unit` and `pnpm typecheck`. Expected: PASS.
+- [x] **Step 5: Checkpoint.** `feat(finance): add budget use cases and lock base currency`
 
 ### Task 7: Incomes and goal completion
 
@@ -385,7 +385,7 @@ tests/e2e/finance.spec.ts
     - `monthlyTotals(userId, months = 12)`
     - `registerInTx(repos, userId, input, source, cal)`: shared with Task 9 so fixed incomes reuse one path.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `register all-mode writes one allocation per share and one income`
   - `single mode requires an active budget`
   - `rejects a future date`. The date comes from the user's timezone.
@@ -396,10 +396,10 @@ tests/e2e/finance.spec.ts
   - `refuses to void an income touching an archived budget`
   - `correct replaces the income atomically`: if the new input is invalid, the original stays unvoided.
   - `percentage changes affect only future incomes`
-- [ ] **Step 2: Run** `pnpm vitest run src/application/finance/income-use-cases.test.ts`. Expected: FAIL.
-- [ ] **Step 3: Implement.** Allocation entries use `type: "allocation"`, `occurredOn: receivedOn` and `incomeId`.
-- [ ] **Step 4: Run** the tests again. Expected: PASS.
-- [ ] **Step 5: Checkpoint.** `feat(finance): register, void and correct incomes`
+- [x] **Step 2: Run** `pnpm vitest run src/application/finance/income-use-cases.test.ts`. Expected: FAIL.
+- [x] **Step 3: Implement.** Allocation entries use `type: "allocation"`, `occurredOn: receivedOn` and `incomeId`.
+- [x] **Step 4: Run** the tests again. Expected: PASS.
+- [x] **Step 5: Checkpoint.** `feat(finance): register, void and correct incomes`
 
 ### Task 8: Expenses and savings pots
 
@@ -419,7 +419,7 @@ tests/e2e/finance.spec.ts
   - `withdraw(userId, { budgetId, amount, occurredOn, note, destinationBudgetId: string | null })`
   - `voidWithdrawal(userId, entryId, reason)`: voids the whole transfer group.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `overspending is allowed and shows a negative balance`
   - `expenses cannot come from a pot`
   - `goal target must be above the current balance`
@@ -427,10 +427,10 @@ tests/e2e/finance.spec.ts
   - `withdrawal cannot exceed the pot`
   - `withdrawing into another pot can complete that pot's goal`
   - `void withdrawal restores both balances`
-- [ ] **Step 2: Run** `pnpm vitest run src/application/finance`. Expected: FAIL.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run** the tests again. Expected: PASS.
-- [ ] **Step 5: Checkpoint.** `feat(finance): add expenses and savings pot withdrawals`
+- [x] **Step 2: Run** `pnpm vitest run src/application/finance`. Expected: FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run** the tests again. Expected: PASS.
+- [x] **Step 5: Checkpoint.** `feat(finance): add expenses and savings pot withdrawals`
 
 ### Task 9: Fixed income and the overview read model
 
@@ -455,7 +455,7 @@ tests/e2e/finance.spec.ts
   - `pending: ({ kind: "fixed_income"; period; date; amount } | { kind: "goal_completed"; goalId; budgetName; target })[]`
   - `hasBudgets: boolean`
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `registers once when the job runs twice`
   - `does not re-register a voided fixed income`
   - `shows a confirm card when the auto window was missed`
@@ -464,10 +464,10 @@ tests/e2e/finance.spec.ts
   - `one user's failure does not stop the others`
   - `overview sentence is no_income before any income this month`
   - `overview lists a completed goal until acknowledged`
-- [ ] **Step 2: Run** `pnpm vitest run src/application/finance`. Expected: FAIL.
-- [ ] **Step 3: Implement.** Then add `budgets`, `incomes`, `expenses`, `savings`, `fixedIncome` and `overview` to the `Container`.
-- [ ] **Step 4: Run** `pnpm test:unit`, `pnpm typecheck` and `pnpm deps:check`. Expected: green.
-- [ ] **Step 5: Checkpoint.** `feat(finance): add fixed income and the dashboard read model`
+- [x] **Step 2: Run** `pnpm vitest run src/application/finance`. Expected: FAIL.
+- [x] **Step 3: Implement.** Then add `budgets`, `incomes`, `expenses`, `savings`, `fixedIncome` and `overview` to the `Container`.
+- [x] **Step 4: Run** `pnpm test:unit`, `pnpm typecheck` and `pnpm deps:check`. Expected: green.
+- [x] **Step 5: Checkpoint.** `feat(finance): add fixed income and the dashboard read model`
 
 ### Task 10: Worker process with pg-boss
 
@@ -492,21 +492,21 @@ tests/e2e/finance.spec.ts
   - `vite.worker.config.ts`: `build.ssr: "src/jobs/worker.ts"`, `outDir: "build/worker"`, `resolve.tsconfigPaths: true`, dependencies left external.
   - The output is `build/worker/worker.js`, run with `node build/worker/worker.js`.
 
-- [ ] **Step 1: Write the failing integration test.** `schedules income.fixed and runs its handler`:
+- [x] **Step 1: Write the failing integration test.** `schedules income.fixed and runs its handler`:
   - Start the worker against the test database with a spy handler.
   - Assert `getSchedules()` contains `income.fixed`.
   - `send("income.fixed")` and wait until the spy is called (poll, 10 s timeout).
   - `stop()`.
-- [ ] **Step 2: Run** `pnpm test:integration -- worker`. Expected: FAIL.
-- [ ] **Step 3: Implement.** Check pg-boss's own docs for the API of the pinned version.
-- [ ] **Step 4: Run:**
+- [x] **Step 2: Run** `pnpm test:integration -- worker`. Expected: FAIL.
+- [x] **Step 3: Implement.** Check pg-boss's own docs for the API of the pinned version.
+- [x] **Step 4: Run:**
   - `pnpm test:integration`
   - `pnpm build && ls build/worker/worker.js`
   - `docker build -t danance:worker-check .`
   - `docker run --rm --network host -e ... danance:worker-check node build/worker/worker.js`, using local dev env values: it logs "worker started"; stop it with Ctrl-C.
 
   Expected: all succeed.
-- [ ] **Step 5: Checkpoint.** `feat(jobs): add pg-boss worker with the hourly fixed-income job`
+- [x] **Step 5: Checkpoint.** `feat(jobs): add pg-boss worker with the hourly fixed-income job`
 
 ### Task 11: Budgets and savings pages
 
@@ -535,13 +535,13 @@ tests/e2e/finance.spec.ts
   - The goal history.
 - Both pages follow the `Section`/`Field` patterns and the accessibility of `settings.tsx`.
 
-- [ ] **Step 1: Write the failing unit tests** for the three form parsers and `formatMoney`:
+- [x] **Step 1: Write the failing unit tests** for the three form parsers and `formatMoney`:
   - `formatMoney("1500000", "COP") === "$ 1.500.000"`. Assert with the exact output of Node 22's ICU and keep it in the test.
   - `parsePercentageInput("12,5")` equals 12.5.
-- [ ] **Step 2: Run** `pnpm vitest run app/lib`. Expected: FAIL.
-- [ ] **Step 3: Implement** the parsers, the routes and the strings.
-- [ ] **Step 4: Run** `pnpm test:unit`, `pnpm typecheck` and `pnpm lint`. Then run `pnpm dev`: create two budgets, a pot with a goal, and a withdrawal.
-- [ ] **Step 5: Checkpoint.** `feat(ui): add budgets and savings pages`
+- [x] **Step 2: Run** `pnpm vitest run app/lib`. Expected: FAIL.
+- [x] **Step 3: Implement** the parsers, the routes and the strings.
+- [x] **Step 4: Run** `pnpm test:unit`, `pnpm typecheck` and `pnpm lint`. Then run `pnpm dev`: create two budgets, a pot with a goal, and a withdrawal.
+- [x] **Step 5: Checkpoint.** `feat(ui): add budgets and savings pages`
 
 ### Task 12: Incomes and expenses pages
 
@@ -563,14 +563,14 @@ tests/e2e/finance.spec.ts
 - Voided rows stay visible, struck through, labeled "Anulado" with the reason.
 - "Anular" posts `intent=void`. Its button asks for confirmation through `onClick` with `window.confirm(es.common.confirmVoid)`; without JavaScript the form still works.
 
-- [ ] **Step 1: Write the failing unit tests** for the income and expense form parsers:
+- [x] **Step 1: Write the failing unit tests** for the income and expense form parsers:
   - Mode `single` without a budget → error.
   - Empty date → error.
   - `"1.000.001"` → `Decimal(1000001)`.
-- [ ] **Step 2: Run** `pnpm vitest run app/lib/forms`. Expected: FAIL.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run** `pnpm test:unit`, `pnpm typecheck` and `pnpm lint`. Then check by hand in `pnpm dev`.
-- [ ] **Step 5: Checkpoint.** `feat(ui): add income and expense pages with void and correct`
+- [x] **Step 2: Run** `pnpm vitest run app/lib/forms`. Expected: FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run** `pnpm test:unit`, `pnpm typecheck` and `pnpm lint`. Then check by hand in `pnpm dev`.
+- [x] **Step 5: Checkpoint.** `feat(ui): add income and expense pages with void and correct`
 
 ### Task 13: Dashboard v1
 
@@ -594,11 +594,11 @@ tests/e2e/finance.spec.ts
 - Quick actions: "Registrar ingreso" and "Registrar gasto".
 - No tables.
 
-- [ ] **Step 1: Write the failing unit test.** `monthSentenceText picks the template per kind`, asserting the three exact strings through `es`.
-- [ ] **Step 2: Run** `pnpm vitest run app/lib/month-sentence.test.ts`. Expected: FAIL.
-- [ ] **Step 3: Implement** the dashboard and its components.
-- [ ] **Step 4: Run** `pnpm test:unit`, `pnpm typecheck` and `pnpm lint`. Then check by hand on a phone-width viewport (375 px) and on desktop, in light and dark.
-- [ ] **Step 5: Checkpoint.** `feat(ui): add the narrative-first dashboard`
+- [x] **Step 1: Write the failing unit test.** `monthSentenceText picks the template per kind`, asserting the three exact strings through `es`.
+- [x] **Step 2: Run** `pnpm vitest run app/lib/month-sentence.test.ts`. Expected: FAIL.
+- [x] **Step 3: Implement** the dashboard and its components.
+- [x] **Step 4: Run** `pnpm test:unit`, `pnpm typecheck` and `pnpm lint`. Then check by hand on a phone-width viewport (375 px) and on desktop, in light and dark.
+- [x] **Step 5: Checkpoint.** `feat(ui): add the narrative-first dashboard`
 
 ### Task 14: End-to-end tests and release
 
@@ -606,7 +606,7 @@ tests/e2e/finance.spec.ts
 - Create: `tests/e2e/finance.spec.ts`
 - Modify: `docs/ops/runbook.md`, and this plan's checkboxes.
 
-- [ ] **Step 1: Write the E2E tests.** Each test signs up a fresh user, as `settings.spec.ts` does.
+- [x] **Step 1: Write the E2E tests.** Each test signs up a fresh user, as `settings.spec.ts` does.
   - `distributes an income across budgets`:
     - Create Mercado at 50 and Arriendo at 30.
     - Register 1.000.001 in mode Todos.
@@ -619,19 +619,20 @@ tests/e2e/finance.spec.ts
   - `confirms the fixed income`:
     - Set the fixed income in `/ajustes` (day 1, auto off).
     - The dashboard shows the card; Confirmar registers it and the card disappears.
-- [ ] **Step 2: Run** `pnpm test:e2e`. Expected: PASS. Fix the app, not the tests, unless a test is wrong about the spec.
-- [ ] **Step 3: Full gate.** Run `pnpm typecheck && pnpm lint:ci && pnpm deps:check && pnpm test && pnpm build`. Expected: all green.
-- [ ] **Step 4 (Owner): Railway worker service**, following the runbook section from Task 10:
+- [x] **Step 2: Run** `pnpm test:e2e`. Expected: PASS. Fix the app, not the tests, unless a test is wrong about the spec.
+- [x] **Step 3: Full gate.** Run `pnpm typecheck && pnpm lint:ci && pnpm deps:check && pnpm test && pnpm build`. Expected: all green.
+- [x] **Step 4 (Owner): Railway worker service**, following the runbook section from Task 10:
   - New service `worker` from the same repo.
   - Start command `node build/worker/worker.js`.
   - No public networking, no pre-deploy command.
   - Variables: references to the web service's variables.
   - Restart policy: on failure.
-- [ ] **Step 5: Release.**
+- [x] **Step 5: Release.**
   - Merge `phase-1-finance-core` into `main`, then push.
   - Production check: `/healthz` is OK, and the worker logs "worker started".
   - In production, create one budget and one income, then void the income.
   - Mark this plan's steps.
+  - Done 2026-12-17: merged as `6c3a339`, `/healthz` OK, worker logs "worker started". The production smoke test (budget, income, void) is left to the owner.
 
 ## Phase 1 is done when
 

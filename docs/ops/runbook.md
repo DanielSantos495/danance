@@ -266,7 +266,7 @@ Drill log:
 
 `docker compose --profile ops run --rm backup /ops/test-local.sh` makes a throwaway key, backs up the dev database to `.tmp/backups`, restores it into `danance_restore` and compares the counts. Passed on 2026-12-14 (7 tables).
 
-## 10. Railway worker service — _pending_ (Phase 1, plan Task 14 Step 4)
+## 10. Railway worker service — live since 2026-12-17 (Phase 1, plan Task 14 Step 4)
 
 The worker runs the pg-boss jobs. Phase 1 has one: `income.fixed`, every hour at minute 5 (UTC), which registers due automatic fixed incomes. It is the same image as the web service with another start command.
 
@@ -283,6 +283,8 @@ The worker runs the pg-boss jobs. Phase 1 has one: `income.fixed`, every hour at
 Variables: the worker validates the same environment as the web service (`src/infra/config/env.ts`), so add each web variable as a **reference** to the web service, for example `DATABASE_URL = ${{web.DATABASE_URL}}`. References keep one source of truth: rotating a secret on `web` updates the worker on its next deploy.
 
 Expected log after a deploy: `worker started` with `"queues":["income.fixed"]`; every hour, `fixed income job done` with `registered` (a count only, never amounts or user ids). A SIGTERM during a deploy logs `worker shutting down` then `worker stopped`.
+
+A worker created before its code reaches `main` crash-loops: `build/worker/worker.js` only exists in images built from a commit that has `src/jobs/worker.ts`. `build/` is never committed; the Dockerfile builds it.
 
 pg-boss keeps its tables in its own `pgboss` schema inside the same database. It creates and migrates them itself on start; Drizzle's migrations never touch them.
 
