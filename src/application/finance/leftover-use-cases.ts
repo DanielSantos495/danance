@@ -105,11 +105,11 @@ export function createLeftoverUseCases(deps: Deps): LeftoverUseCases {
     return uow.write(userId, async (repos) => {
       // Idempotency key first: if the row already exists, this month was closed before.
       if (!(await repos.monthCloses.insert(userId, period))) return { closed: false, items: 0 };
-      const [balancesAtEnd, active, pending] = await Promise.all([
-        repos.ledger.balances(userId, periodRange(period).to),
-        repos.budgets.listActive(userId),
-        repos.reviewItems.listPending(userId),
-      ]);
+      // Sequential on purpose: inside a transaction every query shares ONE connection, which
+      // runs one query at a time; Promise.all would only queue them (and pg@9 rejects that).
+      const balancesAtEnd = await repos.ledger.balances(userId, periodRange(period).to);
+      const active = await repos.budgets.listActive(userId);
+      const pending = await repos.reviewItems.listPending(userId);
       const plan = planClose({
         reviewable: [...active.filter((b) => b.kind === "spending").map((b) => b.id), null],
         balancesAtEnd,

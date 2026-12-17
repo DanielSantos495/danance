@@ -268,7 +268,12 @@ Drill log:
 
 ## 10. Railway worker service — live since 2026-12-17 (Phase 1, plan Task 14 Step 4)
 
-The worker runs the pg-boss jobs. Phase 1 has one: `income.fixed`, every hour at minute 5 (UTC), which registers due automatic fixed incomes. It is the same image as the web service with another start command.
+The worker runs the pg-boss jobs, both hourly (UTC):
+
+- `income.fixed`, at minute 5, registers due automatic fixed incomes (Phase 1).
+- `month.close`, at minute 35, closes each user's previous month once their local month has changed, and creates the leftover review cards (Phase 2). Its idempotency key is the `month_close (user_id, period)` table.
+
+ It is the same image as the web service with another start command.
 
 | Setting | Value |
 |---|---|
@@ -282,7 +287,7 @@ The worker runs the pg-boss jobs. Phase 1 has one: `income.fixed`, every hour at
 
 Variables: the worker validates the same environment as the web service (`src/infra/config/env.ts`), so add each web variable as a **reference** to the web service, for example `DATABASE_URL = ${{web.DATABASE_URL}}`. References keep one source of truth: rotating a secret on `web` updates the worker on its next deploy.
 
-Expected log after a deploy: `worker started` with `"queues":["income.fixed"]`; every hour, `fixed income job done` with `registered` (a count only, never amounts or user ids). A SIGTERM during a deploy logs `worker shutting down` then `worker stopped`.
+Expected log after a deploy: `worker started` with `"queues":["income.fixed","month.close"]`. Every hour: `fixed income job done` with `registered`, and `month close job done` with `closed` and `items`. These are counts only, never amounts or user ids. A failure for one user logs `finance job failed for a user`, and the job carries on with the others. A SIGTERM during a deploy logs `worker shutting down` then `worker stopped`.
 
 A worker created before its code reaches `main` crash-loops: `build/worker/worker.js` only exists in images built from a commit that has `src/jobs/worker.ts`. `build/` is never committed; the Dockerfile builds it.
 

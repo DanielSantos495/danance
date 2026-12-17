@@ -79,11 +79,11 @@ export async function transferInTx(
   const note = cleanText(input.note, "note", issues);
   if (issues.length > 0) throw new InvalidInputError(issues);
 
-  const [from, to, balances] = await Promise.all([
-    sideOf(repos, userId, input.fromBudgetId),
-    sideOf(repos, userId, input.toBudgetId),
-    repos.ledger.balances(userId),
-  ]);
+  // One query at a time: `repos` may be a transaction, whose single connection can't run
+  // queries in parallel (Promise.all here would only queue them, and pg@9 rejects that).
+  const from = await sideOf(repos, userId, input.fromBudgetId);
+  const to = await sideOf(repos, userId, input.toBudgetId);
+  const balances = await repos.ledger.balances(userId);
   const available = balances.get(input.fromBudgetId) ?? new Decimal(0);
   const ruleIssues = validateTransfer({ from, to, amount: input.amount, available });
   if (ruleIssues.length > 0) throw new InvalidInputError(ruleIssues);

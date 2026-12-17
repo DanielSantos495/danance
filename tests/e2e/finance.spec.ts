@@ -1,6 +1,6 @@
-import type { Page } from "@playwright/test";
 import { es } from "../../app/i18n/es";
 import { newUser, signUpAndVerify } from "./support/auth";
+import { card, cop, createBudget, registerIncome } from "./support/finance";
 import { expect, test } from "./support/test";
 
 // Every test signs up a fresh user (default base currency COP), so balances never leak.
@@ -10,46 +10,6 @@ test.beforeEach(async ({ page }) => {
   // cancel the submit. Accepting mirrors a user who clicks "Aceptar".
   page.on("dialog", (dialog) => dialog.accept());
 });
-
-/** COP as formatMoney prints it: "$", a non-breaking space, dots for thousands. */
-const cop = (digits: string) => `$ ${digits}`;
-
-async function createBudget(
-  page: Page,
-  name: string,
-  percentage: string,
-  kind: keyof typeof es.finance.kinds = "spending",
-) {
-  await page.goto("/presupuestos");
-  // Scope to the "Nuevo presupuesto" region: every existing budget has its own (hidden)
-  // edit form with the same labels, so a page-wide getByLabel would match several inputs.
-  const form = page.getByRole("region", { name: es.finance.budgets.newTitle });
-  await form.getByLabel(es.fields.name, { exact: true }).fill(name);
-  await form.getByLabel(es.finance.budgets.kind).selectOption({ label: es.finance.kinds[kind] });
-  await form.getByLabel(es.finance.budgets.percentage).fill(percentage);
-  await form.getByRole("button", { name: es.finance.budgets.create }).click();
-  const active = page.getByRole("region", { name: es.finance.budgets.activeTitle });
-  await expect(active.getByText(name, { exact: true })).toBeVisible();
-}
-
-async function registerIncome(page: Page, amount: string) {
-  await page.goto("/ingresos");
-  await page.getByLabel(es.finance.amount, { exact: true }).fill(amount);
-  await page.getByRole("radio", { name: es.finance.incomes.modes.all }).check();
-  await page.getByRole("button", { name: es.finance.incomes.register }).click();
-  // Post/Redirect/Get: after the redirect the month list shows the new income.
-  await expect(page.getByText(cop(amount), { exact: true }).first()).toBeVisible();
-  // After a successful save the form starts empty again, so a second click can't
-  // silently register the same income twice.
-  await expect(page.getByLabel(es.finance.amount, { exact: true })).toHaveValue("");
-}
-
-/** The dashboard card whose heading is `name` (an <article> has the implicit role "article"). */
-function card(page: Page, name: string) {
-  return page
-    .getByRole("article")
-    .filter({ has: page.getByRole("heading", { name, exact: true }) });
-}
 
 test("distributes an income across budgets", async ({ page }) => {
   await createBudget(page, "Mercado", "50");
