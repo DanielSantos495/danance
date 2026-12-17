@@ -24,12 +24,17 @@ export interface LedgerRepository {
     reason: string | null,
     at: Date,
   ): Promise<number>;
-  /** All-time balance per budget (null = Unassigned) over non-voided rows. */
-  balances(userId: string): Promise<Map<string | null, Decimal>>;
+  /**
+   * Balance per budget (null = Unassigned) over non-voided rows: all-time, or only rows
+   * dated on or before `upTo` (e.g. the balance at the end of last month).
+   */
+  balances(userId: string, upTo?: IsoDate): Promise<Map<string | null, Decimal>>;
   /** One row per budget that has ever had an entry, with this range's assigned and spent. */
   monthTotals(userId: string, from: IsoDate, to: IsoDate): Promise<BudgetMonth[]>;
   /** Matching rows, voided ones included, newest `occurredOn` first. */
   list(userId: string, filter: LedgerFilter): Promise<LedgerEntry[]>;
+  /** Every user with at least one ledger row: the month-close job iterates over them. */
+  usersWithEntries(): Promise<string[]>;
   /** Whether the user (or one budget) has any entry, voided or not. */
   hasAny(userId: string, budgetId?: string): Promise<boolean>;
 }

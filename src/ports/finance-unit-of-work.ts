@@ -2,6 +2,8 @@ import type { BudgetRepository } from "./repositories/budget-repository.ts";
 import type { FixedIncomePeriodRepository } from "./repositories/fixed-income-period-repository.ts";
 import type { IncomeRepository } from "./repositories/income-repository.ts";
 import type { LedgerRepository } from "./repositories/ledger-repository.ts";
+import type { MonthCloseRepository } from "./repositories/month-close-repository.ts";
+import type { ReviewItemRepository } from "./repositories/review-item-repository.ts";
 import type { SavingsGoalRepository } from "./repositories/savings-goal-repository.ts";
 
 export interface FinanceRepositories {
@@ -10,6 +12,8 @@ export interface FinanceRepositories {
   incomes: IncomeRepository;
   ledger: LedgerRepository;
   fixedIncomePeriods: FixedIncomePeriodRepository;
+  reviewItems: ReviewItemRepository;
+  monthCloses: MonthCloseRepository;
 }
 
 /**
