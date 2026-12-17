@@ -39,6 +39,10 @@ export async function loader({ request }: Route.LoaderArgs) {
 
 const NAV_ITEMS = [
   { to: "/", label: es.nav.home, end: true },
+  { to: "/ingresos", label: es.nav.incomes, end: false },
+  { to: "/gastos", label: es.nav.expenses, end: false },
+  { to: "/presupuestos", label: es.nav.budgets, end: false },
+  { to: "/ahorros", label: es.nav.savings, end: false },
   { to: "/ajustes", label: es.nav.settings, end: false },
 ] as const;
 
