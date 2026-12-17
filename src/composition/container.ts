@@ -3,8 +3,10 @@ import type { BudgetUseCases } from "../application/finance/budget-use-cases.ts"
 import type { ExpenseUseCases } from "../application/finance/expense-use-cases.ts";
 import type { FixedIncomeUseCases } from "../application/finance/fixed-income-use-cases.ts";
 import type { IncomeUseCases } from "../application/finance/income-use-cases.ts";
+import type { LeftoverUseCases } from "../application/finance/leftover-use-cases.ts";
 import type { OverviewUseCases } from "../application/finance/overview-use-cases.ts";
 import type { SavingsUseCases } from "../application/finance/savings-use-cases.ts";
+import type { TransferUseCases } from "../application/finance/transfer-use-cases.ts";
 import {
   createSettingsUseCases,
   type SettingsUseCases,
@@ -36,6 +38,8 @@ export interface Container {
   incomes: IncomeUseCases;
   expenses: ExpenseUseCases;
   savings: SavingsUseCases;
+  transfers: TransferUseCases;
+  leftovers: LeftoverUseCases;
   fixedIncome: FixedIncomeUseCases;
   overview: OverviewUseCases;
   pingDatabase(): Promise<boolean>;
@@ -82,7 +86,7 @@ export function getContainer(): Container {
     settings: settingsRepo,
     clock: systemClock,
     newId,
-    onUserError: (err, userId) => logger.error({ err, userId }, "fixed income registration failed"),
+    onUserError: (err, userId) => logger.error({ err, userId }, "finance job failed for a user"),
   });
   container = {
     env,

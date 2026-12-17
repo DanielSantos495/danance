@@ -220,7 +220,7 @@ export const es = {
         "Los gastos salen de un presupuesto de gasto o de Sin asignar, no de un bolsillo.",
       not_above_balance: "La meta debe ser mayor que lo que ya tiene el bolsillo.",
       exceeds_balance: "No puedes retirar más de lo que tiene el bolsillo.",
-      same_budget: "Elige un destino distinto del bolsillo.",
+      same_budget: "Elige un destino distinto del origen.",
       goal_exists: "Este bolsillo ya tiene una meta activa.",
       pot_would_go_negative:
         "Ese dinero ya salió del bolsillo; anula primero el retiro para no dejarlo en negativo.",
@@ -228,6 +228,11 @@ export const es = {
       archived: "Ese presupuesto está archivado; reactívalo primero.",
       not_empty: "Para archivarlo, su saldo debe estar en cero.",
       not_found: "No encontramos ese registro.",
+      already_resolved: "Esta tarjeta ya se resolvió; recarga la página para ver lo actual.",
+      not_a_source:
+        "De ahí no puede salir dinero: elige un presupuesto de gasto activo o Sin asignar.",
+      not_a_destination: "Ese destino no existe o está archivado.",
+      insufficient_funds: "No hay tanto dinero disponible ahí.",
       already_voided:
         "Este registro ya fue anulado o corregido; recarga la página para ver el actual.",
       generic: "Revisa este campo.",
@@ -319,6 +324,21 @@ export const es = {
     emptyBody:
       "Define cómo repartir cada ingreso: por ejemplo Mercado 50%, Arriendo 30% y un bolsillo de ahorro.",
     emptyCta: "Crear presupuestos",
+    leftover: {
+      question: (amount: string, budget: string) =>
+        `Te sobraron ${amount} en ${budget}. ¿Qué hacemos?`,
+      availableNow: (amount: string) => `Disponible ahora: ${amount}`,
+      move: "Mover",
+      moveTo: "Mover a",
+      moveSubmit: "Mover",
+      keep: "Dejarlo ahí",
+      writeOff: "Me lo gasté sin registrar",
+      writeOffSubmit: "Registrar",
+      snooze: "Después",
+      tag: (amount: string, month: string) => `Incluye ${amount} sobrantes de ${month}`,
+    },
+    unrecordedAverage: (amount: string) =>
+      `En promedio se te escapan ${amount} al mes sin registrar.`,
   },
   errors: {
     title: "Algo salió mal",

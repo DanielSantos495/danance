@@ -38,6 +38,15 @@ export const optionalId = z
   .pipe(z.uuid({ message: f.invalid }).nullable());
 export const note = z.string().default("");
 
+/** The select value that stands for Sin asignar, whose budget id is null. */
+export const UNASSIGNED_VALUE = "sin-asignar";
+/** A required budget choice where Sin asignar is allowed: "sin-asignar" becomes null. */
+export const budgetRef = z
+  .string()
+  .refine((text) => text !== "", { message: f.required })
+  .transform((text) => (text === UNASSIGNED_VALUE ? null : text))
+  .pipe(z.uuid({ message: f.invalid }).nullable());
+
 export type FormErrors = Record<string, string>;
 export type ParsedForm<T> = { ok: true; value: T } | { ok: false; errors: FormErrors };
 

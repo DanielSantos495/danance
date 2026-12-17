@@ -13,6 +13,13 @@ export function periodLabel(period: string): string {
   }).format(new Date(`${period}-01T00:00:00Z`));
 }
 
+/** Just the month's name, lowercase as Spanish writes it mid-sentence: "noviembre". */
+export function monthName(period: string): string {
+  return new Intl.DateTimeFormat("es-CO", { month: "long", timeZone: "UTC" }).format(
+    new Date(`${period}-01T00:00:00Z`),
+  );
+}
+
 /**
  * Previous / next month links. They are plain links with `?mes=`, so the month lives in the
  * URL: it survives a reload, can be shared, and the back button works.
