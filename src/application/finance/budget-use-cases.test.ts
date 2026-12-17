@@ -111,6 +111,26 @@ describe("budget use cases", () => {
     expect(unassignedPct.toFixed()).toBe("100");
   });
 
+  it("list reports Sin asignar's balance", async () => {
+    expect((await budgets.list(U)).unassignedAvailable.toFixed()).toBe("0");
+    await finance.repos.ledger.append(U, [
+      {
+        id: "entry-unassigned",
+        budgetId: null,
+        type: "allocation",
+        amount: new Decimal(70),
+        currency: "COP",
+        occurredOn: "2026-12-01" as IsoDate,
+        incomeId: null,
+        transferGroupId: null,
+        note: "",
+        voidedAt: null,
+        voidReason: null,
+      },
+    ]);
+    expect((await budgets.list(U)).unassignedAvailable.toFixed()).toBe("70");
+  });
+
   it("archiving a pot cancels its active goal", async () => {
     const pot = await budgets.create(U, draft("Emergencia", 10, { kind: "savings" }));
     await finance.repos.goals.insert(U, {

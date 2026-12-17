@@ -255,6 +255,16 @@ export const es = {
       activeTitle: "Activos",
       none: "Aún no tienes presupuestos. Crea el primero abajo.",
     },
+    transfers: {
+      title: "Mover dinero",
+      description: "Pasa dinero de un presupuesto a otro. Desde un bolsillo se retira en Ahorros.",
+      from: "Desde",
+      to: "Hacia",
+      submit: "Mover",
+      withBalance: (name: string, amount: string) => `${name} (${amount})`,
+      monthTitle: "Movimientos de este mes",
+      none: "Aún no has movido dinero este mes.",
+    },
     savings: {
       title: "Ahorros",
       description: "Tus bolsillos de ahorro, sus metas y los retiros.",
@@ -296,6 +306,9 @@ export const es = {
       all: "Todos",
       totals: "Totales por presupuesto",
       applyFilter: "Filtrar",
+      unrecordedTitle: "Sin registrar",
+      unrecordedDescription:
+        "Sobrantes que reconociste como gastados sin registrar. No cuentan en los totales del mes.",
     },
   },
   dashboard: {
