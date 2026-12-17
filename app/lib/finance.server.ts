@@ -1,4 +1,4 @@
-import { data } from "react-router";
+import { data, redirect } from "react-router";
 import {
   ArchivedBudgetError,
   BudgetNotEmptyError,
@@ -39,9 +39,13 @@ export async function runFinanceIntent(
   intent: string,
   work: () => Promise<unknown>,
   target?: string,
+  redirectTo?: string,
 ) {
   try {
     await work();
+    // Post/Redirect/Get: after a successful write, send the browser to a fresh GET, so a
+    // reload doesn't re-submit the form and every input starts empty again.
+    if (redirectTo) return redirect(redirectTo);
     return data<FinanceActionResult>({ intent, target, ok: true });
   } catch (error) {
     const messages = es.finance.errors;

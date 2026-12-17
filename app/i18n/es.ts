@@ -287,6 +287,7 @@ export const es = {
       filter: "Filtrar por presupuesto",
       all: "Todos",
       totals: "Totales por presupuesto",
+      applyFilter: "Filtrar",
     },
   },
   dashboard: {

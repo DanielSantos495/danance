@@ -5,6 +5,7 @@ import {
   fixedIncomeDate,
   type IsoDate,
   localHourIn,
+  nextPeriod,
   type Period,
   parseIsoDate,
   parsePeriod,
@@ -36,6 +37,11 @@ describe("calendar", () => {
 
   it("periodRange covers the whole month", () => {
     expect(periodRange(p("2026-11"))).toEqual({ from: "2026-11-01", to: "2026-11-30" });
+  });
+
+  it("nextPeriod crosses the year", () => {
+    expect(nextPeriod(p("2026-12"))).toBe("2027-01");
+    expect(nextPeriod(p("2026-09"))).toBe("2026-10");
   });
 
   it("previousPeriod crosses the year", () => {

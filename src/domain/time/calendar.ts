@@ -83,6 +83,11 @@ export function previousPeriod(period: Period): Period {
   return (month === 1 ? `${pad(year - 1, 4)}-12` : `${pad(year, 4)}-${pad(month - 1)}`) as Period;
 }
 
+export function nextPeriod(period: Period): Period {
+  const [year, month] = splitPeriod(period);
+  return (month === 12 ? `${pad(year + 1, 4)}-01` : `${pad(year, 4)}-${pad(month + 1)}`) as Period;
+}
+
 export function daysInPeriod(period: Period): number {
   return monthLength(...splitPeriod(period));
 }
